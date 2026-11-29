@@ -2095,10 +2095,13 @@ $('#search').addEventListener('submit', (e) => {
 
 // Chrome won't inject the glass bar into this page, so the page loads it itself.
 // Every open new tab hears the message: only the one the shortcut was pressed on opens it.
-if (hasChrome) chrome.runtime.onMessage.addListener(async (msg) => {
-  if (msg.type !== 'open-bar' || (await chrome.tabs.getCurrent())?.id !== msg.tabId) return;
+function toggleGlassBar() {
   if (window.__glassBar) window.__glassBar.toggle();
   else document.head.append(Object.assign(document.createElement('script'), { src: 'bar.js' }));
+}
+if (hasChrome) chrome.runtime.onMessage.addListener(async (msg) => {
+  if (msg.type !== 'open-bar' || (await chrome.tabs.getCurrent())?.id !== msg.tabId) return;
+  toggleGlassBar();
 });
 
 // ---------- settings panel ----------
@@ -2732,6 +2735,7 @@ loadPhoto();
 // A short walk-through on the first new tab: each step lights up one part of the page
 // with a glass card beside it. Shown once; "Take the tour" in Customize replays it.
 const SHORTCUT = /Mac/i.test(navigator.platform) ? '⌘⇧K' : 'Ctrl+Shift+K';
+$('#newsKey').textContent = SHORTCUT;
 const placed = (k) => S.layout.some((w) => w.k === k);
 const widgetEl = (k) => `.widget[data-k="${k}"]`;
 
@@ -2842,7 +2846,7 @@ const TOUR = [
 ];
 // What's new: one quiet line after an update, offered once to people who already took the
 // setup tour. Raise NEWS_ID (and change the line in newtab.html) when there's something new.
-const NEWS_ID = '1.1.2';
+const NEWS_ID = '1.1.3';
 let activeTour = TOUR;
 const tourSteps = () => activeTour.filter((s) => !s.when || s.when());
 let tourStep = -1;
@@ -2937,7 +2941,7 @@ function closeNews() {
 }
 $('#newsTipLook').addEventListener('click', () => {
   closeNews();
-  openPanelAt('chrome', '#barMore');
+  toggleGlassBar();
 });
 $('#newsTipKeep').addEventListener('click', closeNews);
 $('#newsTipClose').addEventListener('click', closeNews);

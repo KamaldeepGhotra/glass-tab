@@ -24,17 +24,12 @@ Dashboard: <https://chrome.google.com/webstore/devconsole>, then click **Glass T
 
 If the dashboard says it can't submit, click **Why can't I submit?** at the top. It lists the boxes that are empty.
 
-**Current version:** 1.1.2, zip `store/glass-tab-1.1.2.zip`.
-**Since the last listing update:** 1.1.2 adds top sites, plus optional bookmarks and history,
-to the ⌘⇧K search bar, unit conversion in the bar, up to five countdowns that can repeat yearly,
-a 5-minute break in Focus, and a rain heads-up in Weather. Fixes: calendar time zones, moved or
-cancelled meetings and monthly repeats like "2nd Tuesday"; one broken calendar link no longer
-hides the others; weather and calendar show the last data when offline; clicking the Focus
-notification opens a new tab; `localhost:3000` opens and `node.js` is searched; Recently closed
-lists closed windows; open Google tabs pick up glass changes right away.
-Update the **Description**: paste the whole block again (the Weather line and the first two lines under "Glass everywhere you search" changed). **Privacy:** two new optional
-permissions, `bookmarks` and `history`; paste their justification boxes (below) and the updated
-`notifications` box. No new install warning, since both are optional. Push `docs/privacy.html` before submitting.
+**Current version:** 1.1.3, zip `store/glass-tab-1.1.3.zip`.
+**Since the last listing update:** 1.1.3 makes ⌘⇧K on the new tab open the glass search bar
+(it used to only focus the page's search box) and removes the esc badge from the bar. Fix:
+Countdown, Top sites and Pinned sites keep their size and remove buttons after Edit, Save,
+Cancel or Add site.
+**Description:** no change. **Privacy:** no change; no new permissions.
 **Screenshots:** the five in `store/` were taken for 1.0.7 and are already uploaded; nothing to change.
 
 ---

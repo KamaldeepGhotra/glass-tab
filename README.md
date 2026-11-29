@@ -24,7 +24,7 @@ Widgets: weather, to-do, focus timer, top sites, recent tabs, quote, notes, coun
 
 Change the shortcut at `chrome://extensions/shortcuts`. Plain ⌘K is possible there too, but it would override ⌘K search on sites like GitHub, Slack and Notion.
 
-The bar is only added to a page when you press the shortcut, so the extension never needs access to every site. Chrome doesn't allow it on `chrome://` pages or the Web Store. On the new tab page, the shortcut focuses the search box.
+The bar is only added to a page when you press the shortcut, so the extension never needs access to every site. Chrome doesn't allow it on `chrome://` pages or the Web Store. On the new tab page, the shortcut opens the same glass bar.
 
 ## Reloading
 
