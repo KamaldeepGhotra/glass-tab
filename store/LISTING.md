@@ -24,12 +24,19 @@ Dashboard: <https://chrome.google.com/webstore/devconsole>, then click **Glass T
 
 If the dashboard says it can't submit, click **Why can't I submit?** at the top. It lists the boxes that are empty.
 
-**Current version:** 1.1.3, zip `store/glass-tab-1.1.3.zip`.
-**Since the last listing update:** 1.1.3 makes ⌘⇧K on the new tab open the glass search bar
-(it used to only focus the page's search box) and removes the esc badge from the bar. Fix:
-Countdown, Top sites and Pinned sites keep their size and remove buttons after Edit, Save,
-Cancel or Add site.
-**Description:** no change. **Privacy:** no change; no new permissions.
+**Current version:** 1.1.4, zip `store/glass-tab-1.1.4.zip`.
+**Since the last listing update:** 1.1.4 adds Outlook calendars (outlook.com and work or school
+Outlook) to the calendar widget, and technical details with feedback (versions and which settings
+are on, nothing personal; can be unticked). Fixes: notes and tasks typed just before closing a tab
+are no longer lost; settings keep syncing when notes are too long for Chrome sync; two open tabs no
+longer undo each other's changes; dates and phone numbers in the search bar are searched instead of
+calculated; pinned sites like `localhost:3000` work; the lava lamp no longer goes blank with many
+tabs open; widgets refresh after midnight and after the tab sits for a while; an open search bar
+no longer lingers after an update.
+**Description:** paste the whole block again (the widgets line now says Google, iCloud or Outlook).
+**Privacy:** paste the **Host permission justification** box again (it adds the two Outlook
+addresses). They're optional, so there's no new install warning. Push `docs/privacy.html` before
+submitting (calendar row and feedback row changed).
 **Screenshots:** the five in `store/` were taken for 1.0.7 and are already uploaded; nothing to change.
 
 ---
@@ -62,7 +69,7 @@ Wallpapers that move
 • Follows your system's light or dark mode automatically
 
 Widgets that fit your day
-• Weather with the next 24 hours, a heads-up when rain is coming and place suggestions as you type, Calendar (Google or iCloud), To-do, Notes, Countdowns, Focus timer with breaks, Top sites and Recently closed tabs
+• Weather with the next 24 hours, a heads-up when rain is coming and place suggestions as you type, Calendar (Google, iCloud or Outlook), To-do, Notes, Countdowns, Focus timer with breaks, Top sites and Recently closed tabs
 • Keep your own sites in Pinned sites, and open calendar events with a click
 • Widgets can sit on glass tiles or right on the wallpaper
 • Pick a size for each one, then press and hold to move them around
@@ -196,7 +203,7 @@ api.open-meteo.com and geocoding-api.open-meteo.com: get the weather for the cit
 api.bigdatacloud.net: turns the user's location into a town name for the weather widget, only when they choose "Use my location".
 Optional, only requested when the user turns the feature on:
 www.google.com: restyles Google search results when the user turns on glass Google search.
-calendar.google.com and *.icloud.com: read the iCal link of the calendar the user links.
+calendar.google.com, *.icloud.com, outlook.live.com and outlook.office365.com: read the iCal link of the calendar the user links. Only the service each link is on is requested.
 api.todoist.com: read and update the tasks in the Todoist project the user picks for the to-do widget.
 tasks.googleapis.com, graph.microsoft.com and login.microsoftonline.com: sign in to and read and update the Google Tasks or Microsoft To Do list the user picks for the to-do widget.
 ```

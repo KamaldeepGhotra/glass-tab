@@ -37,10 +37,18 @@ After editing files, click the reload icon on the Glass Tab card in `chrome://ex
 - Settings and to-dos sync through Chrome sync. A local copy in `localStorage` lets the page draw with the right wallpaper before sync storage answers (see `boot.js`).
 - Weather comes from Open-Meteo (free, no key) using the city you type, or your coordinates if you choose "Use my location" (Chrome's normal location prompt appears only then; no manifest permission).
 - The focus timer is shared by all tabs and finishes in the background worker, which shows a notification.
-- The calendar widget reads Google Calendar or iCloud through the calendar's iCal link (Google's "Secret address in iCal format", or an iCloud public calendar link). No sign-in is needed. The link stays in local storage on this computer and isn't synced. Chrome asks for access to calendar.google.com and icloud.com only when a link is saved.
+- The calendar widget reads Google Calendar, iCloud or Outlook through the calendar's iCal link (Google's "Secret address in iCal format", an iCloud public calendar link, or an Outlook published calendar's ICS link). No sign-in is needed. The link stays in local storage on this computer and isn't synced. Chrome asks for access only to the service each link is on, when it's saved.
 - **Glass Google search results** is opt-in (settings, Glass section). Turning it on asks for access to google.com and registers `google.js` and `google.css` for search pages; turning it off removes both. It follows Google's own light or dark mode, using the matching wallpaper, and only runs on google.com. Google's class names change occasionally, so check these styles after big Google redesigns.
 - Nothing opens on install: the first new tab shows a short tour instead, which can be skipped.
 - Clock fonts are system fonts, so nothing is downloaded. Some look best on macOS.
+
+## Tests
+
+```
+node tests/run.mjs
+```
+
+Each test file starts Google Chrome with a throwaway profile (never your own), loads `extension/` unpacked and drives it over the DevTools Protocol. Needs Node 22 or later. Set `CHROME` to use another Chrome binary. Run one file with `node tests/sync.test.mjs`.
 
 ## License
 

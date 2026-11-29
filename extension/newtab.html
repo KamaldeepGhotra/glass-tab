@@ -33,9 +33,9 @@
   </div>
 
   <div id="newsTip" class="glass" hidden role="dialog" aria-labelledby="newsTitle">
-    <div class="news-head"><h2 id="newsTitle">New: the search bar opens here too</h2><button id="newsTipClose" class="linkish" aria-label="Dismiss">×</button></div>
-    <p>Press <span id="newsKey">⌘⇧K</span> on this page to open the glass search bar, the same one you get on any website. Countdown, Top sites and Pinned sites also keep their size and remove buttons after you edit them.</p>
-    <div class="news-btns"><button id="newsTipLook" class="chip primary">Try it</button><button id="newsTipKeep" class="linkish">Not now</button></div>
+    <div class="news-head"><h2 id="newsTitle">New: Outlook calendars</h2><button id="newsTipClose" class="linkish" aria-label="Dismiss">×</button></div>
+    <p>The calendar widget can show Outlook calendars now, next to Google and iCloud. This update also keeps notes and tasks you typed just before closing a tab, and keeps your settings syncing when notes get long.</p>
+    <div class="news-btns"><button id="newsTipLook" class="chip primary">Link a calendar</button><button id="newsTipKeep" class="linkish">Not now</button></div>
   </div>
 
   <div id="toast" class="glass" hidden role="status" aria-live="polite">
@@ -194,7 +194,7 @@
       <p class="note" id="syncNote" aria-live="polite"></p>
     </details>
 
-    <details class="group" data-group="calendar" data-words="events ical icloud google">
+    <details class="group" data-group="calendar" data-words="events ical icloud google outlook microsoft">
       <summary><span>Calendar</span><span class="sum" id="sumCalendar"></span></summary>
       <textarea id="calLinks" rows="2" placeholder="Paste your calendar's iCal link" aria-label="Calendar links, one per line"></textarea>
       <button id="calSave" class="chip wide">Link calendar</button>
@@ -203,6 +203,7 @@
         <summary>Where do I find the link?</summary>
         <p><b>Google Calendar:</b> on calendar.google.com open Settings, pick your calendar, and copy <b>Secret address in iCal format</b>.</p>
         <p><b>iCloud:</b> in the Calendar app, right-click the calendar, choose <b>Share Calendar</b>, tick <b>Public Calendar</b> and copy the link. Anyone with an iCloud public link can see that calendar.</p>
+        <p><b>Outlook:</b> on outlook.com open Settings › Calendar › Shared calendars, publish a calendar with <b>Can view all details</b>, and copy the <b>ICS</b> link.</p>
         <p>Add more than one calendar by putting each link on its own line. Links stay on this computer.</p>
         <p>The widget checks for changes every 15 minutes, so a new event can take a few minutes to appear.</p>
       </details>
@@ -252,6 +253,7 @@
       <p class="note">An idea, a bug, anything. It goes straight to the person who makes Glass Tab.</p>
       <textarea id="fbText" class="fb" rows="4" maxlength="2000" placeholder="What would make Glass Tab better?"></textarea>
       <label class="field">Your email <input id="fbEmail" type="email" maxlength="100" placeholder="Optional, for a reply"></label>
+      <label class="toggle" title="Glass Tab and Chrome versions, your system, and which settings and widgets are on. Never your name, city, notes, tasks or links."><input type="checkbox" id="fbDiag" checked> Include technical details</label>
       <button id="fbSend" class="chip wide">Send feedback</button>
       <p class="note" id="fbNote" aria-live="polite"></p>
     </details>

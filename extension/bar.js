@@ -2,6 +2,8 @@
 // Runs again on every press, so it toggles the bar if it already exists.
 (() => {
   if (window.__glassBar) { window.__glassBar.toggle(); return; }
+  // A bar left on the page by the copy of Glass Tab before an update no longer works.
+  document.querySelectorAll('glass-bar-host').forEach((old) => old.remove());
 
   const host = document.createElement('glass-bar-host');
   host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; display: none;';
@@ -91,6 +93,8 @@
   function calc(q) {
     const src = q.replace(/,/g, '').replace(/\s+/g, '');
     if (!/^[\d+\-*/%^().]+$/.test(src) || !/\d[+\-*/%^]+[\d(.]/.test(src)) return null;
+    // Dates and phone numbers (2026-11-29, 11/29/2026, 416-555-0123) are searched, not worked out.
+    if (/^\d{1,4}([-/])\d{1,2}\1\d{1,4}$/.test(src) || /^(\(?\d{3}\)?-?)?\d{3}-\d{4}$/.test(src)) return null;
     let i = 0;
     const peek = () => src[i];
     const num = () => {
@@ -244,6 +248,8 @@
       : (light ? `rgba(255,255,255,${0.3 + tint})` : `rgba(255,255,255,${tint})`);
     wrap.style.setProperty('--glass', glass);
     lastFocus = document.activeElement;
+    // Some sites rebuild the whole page and drop the bar with it.
+    if (!host.isConnected) document.documentElement.append(host);
     host.style.display = 'block';
     input.value = '';
     items = [];

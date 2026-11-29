@@ -244,13 +244,21 @@ let lampOn = null, lampDraw;
 // 5K display stays fast); without it, about 320 pixels across.
 function sizeLamp() {
   const cv = $('#lamp');
-  if (lampDraw === undefined) lampDraw = lampGL(cv);
+  if (lampDraw === undefined) { lampDraw = lampGL(cv); cv.addEventListener('webglcontextlost', lampLost, { once: true }); }
   let w = 320, h = Math.max(120, Math.round(w * innerHeight / innerWidth));
   if (lampDraw) {
     const k = Math.min(devicePixelRatio || 1, Math.sqrt(8e6 / (innerWidth * innerHeight)));
     w = Math.round(innerWidth * k); h = Math.round(innerHeight * k);
   }
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+}
+// Chrome keeps only so many graphics contexts. With many new tabs open the oldest lose
+// theirs and the lamp would go blank, so swap in a plain canvas drawn without the graphics card.
+function lampLost() {
+  const old = $('#lamp'), cv = old.cloneNode(false);
+  old.replaceWith(cv);
+  lampDraw = null;
+  if (lampOn) { sizeLamp(); paintLamp(motionClock); }
 }
 // Checks the size every frame too: moving the window to a sharper screen sends no resize.
 const paintLamp = (t) => { sizeLamp(); return lampDraw ? lampDraw(lampOn, t) : drawLamp($('#lamp'), lampOn, t); };
@@ -501,13 +509,61 @@ function loadMirror() {
 }
 function mirror() { try { localStorage.setItem('glassTab', JSON.stringify(S)); } catch {} }
 
-let saveTimer, lastSave = 0;
+// Only settings that changed are sent, so a tab never writes over what another tab or
+// computer just changed. Until Chrome confirms a setting reached sync, its key stays
+// listed in localStorage ("glassTabUnsynced"). Closing the tab straight after typing, or
+// going over Chrome's sync limits, then can't lose it: the next page keeps this computer's
+// copy and sends it again. A setting too big for one sync item (long notes in some
+// languages) stays on this computer, and the rest keep syncing.
+const SYNC_ITEM_MAX = 8192; // chrome.storage.sync.QUOTA_BYTES_PER_ITEM
+let synced = null;  // key → JSON of the value sync has, once it has loaded
+const sent = {};    // key → JSON values this tab wrote, to recognise their echoes
+const unsynced = new Set();
+function storedUnsynced() {
+  try { return JSON.parse(localStorage.getItem('glassTabUnsynced') || '[]'); } catch { return []; }
+}
+function keepUnsynced(confirmed = []) {
+  const next = new Set([...storedUnsynced(), ...unsynced]);
+  for (const k of confirmed) if (!unsynced.has(k)) next.delete(k);
+  try { localStorage.setItem('glassTabUnsynced', JSON.stringify([...next])); } catch {}
+}
+const tooBigToSync = (k) => new Blob([k, JSON.stringify(S[k])]).size > SYNC_ITEM_MAX;
+
+let saveTimer = 0, retryTimer = 0;
 function save() {
   mirror();
-  if (!hasChrome) return;
+  if (!hasChrome || !synced) return;
+  // Settings still at their default and never synced aren't sent, so a new computer
+  // doesn't overwrite the settings sync is about to bring.
+  for (const k of Object.keys(S)) if (JSON.stringify(S[k]) !== (synced[k] ?? JSON.stringify(DEFAULTS[k]))) unsynced.add(k);
+  keepUnsynced();
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { lastSave = Date.now(); chrome.storage.sync.set(S); }, 300);
+  saveTimer = setTimeout(flushSave, 1000);
 }
+async function flushSave() {
+  clearTimeout(saveTimer);
+  saveTimer = 0;
+  const out = {};
+  for (const k of unsynced) if (k in S && !tooBigToSync(k)) out[k] = S[k];
+  if (!Object.keys(out).length) return;
+  for (const [k, v] of Object.entries(out)) sent[k] = [...(sent[k] || []), JSON.stringify(v)].slice(-5);
+  try {
+    await chrome.storage.sync.set(out);
+    const confirmed = [];
+    for (const [k, v] of Object.entries(out)) {
+      synced[k] = JSON.stringify(v);
+      if (JSON.stringify(S[k]) === synced[k]) { unsynced.delete(k); confirmed.push(k); }
+    }
+    keepUnsynced(confirmed);
+  } catch {
+    // Over Chrome's limit on writes per minute or per hour: try again in a minute.
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(flushSave, 60e3);
+  }
+}
+// Leaving or hiding the page sends what's waiting straight away.
+addEventListener('pagehide', () => { if (saveTimer) flushSave(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) flushSave(); });
 
 async function cacheGet(key) {
   if (hasChrome) return (await chrome.storage.local.get(key))[key];
@@ -797,6 +853,7 @@ function updateClock() {
 }
 function tick() {
   updateClock();
+  refreshWidgets(false);
   setTimeout(tick, 1000 - (Date.now() % 1000));
 }
 
@@ -1539,10 +1596,11 @@ function sitesWidget(size, pinnedOnly = false) {
 function pinSite(text, title) {
   let v = text.trim();
   if (!v) return 'Type a website first.';
-  if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) v = `https://${v}`;
+  // "localhost:3000" and "example.com:8080" are sites with a port, not a scheme.
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) v = urlFor(v);
   let u;
   try { u = new URL(v); } catch { return "That doesn't look like a website."; }
-  if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.') && u.hostname !== 'localhost') return "That doesn't look like a website.";
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password || !u.hostname.includes('.') && u.hostname !== 'localhost') return "That doesn't look like a website.";
   if (S.pins.some((p) => sameSite(p.url, u.href))) return 'That site is already pinned.';
   if (S.pins.length >= PIN_MAX) return `You can pin up to ${PIN_MAX} sites.`;
   S.pins = [...S.pins, { url: u.href, title: title.trim().slice(0, 40) }];
@@ -1589,7 +1647,10 @@ function notesWidget(size) {
   const area = h('textarea', { placeholder: 'Jot something down…', maxlength: String(NOTES_MAX), 'aria-label': 'Notes', spellcheck: 'true' });
   area.value = S.notes;
   const count = h('span', { class: 'muted' });
-  const showCount = () => { count.textContent = S.notes.length > NOTES_MAX - 500 ? `${NOTES_MAX - S.notes.length} left` : ''; };
+  const showCount = () => {
+    count.textContent = hasChrome && tooBigToSync('notes') ? 'Saved on this computer only (too long to sync)'
+      : S.notes.length > NOTES_MAX - 500 ? `${NOTES_MAX - S.notes.length} left` : '';
+  };
   area.addEventListener('input', () => {
     const was = S.notes;
     S.notes = area.value; showCount(); save();
@@ -1672,20 +1733,46 @@ function countdownWidget(size) {
 // Reads Google Calendar or iCloud through the calendar's private iCal link, so no
 // sign-in is needed and nothing leaves this computer. The link is kept in local
 // storage only (not synced), because anyone with it can read the calendar.
-const CAL_ORIGINS = ['https://calendar.google.com/*', 'https://*.icloud.com/*'];
+// Each calendar service Glass Tab can read, by the address its links use.
+const CAL_SERVICES = [
+  { cal: 'google', origin: 'https://calendar.google.com/*', host: /^calendar\.google\.com$/ },
+  { cal: 'icloud', origin: 'https://*.icloud.com/*', host: /(^|\.)icloud\.com$/ },
+  { cal: 'office', origin: 'https://outlook.office365.com/*', host: /^outlook\.office365\.com$/ },
+  { cal: 'outlook', origin: 'https://outlook.live.com/*', host: /^outlook\.live\.com$/ },
+];
+const calService = (u) => { try { const host = new URL(u).hostname; return CAL_SERVICES.find((x) => x.host.test(host)); } catch { return null; } };
 
 // Minimal iCal reader: events, all-day events, time zones, moved or cancelled single
 // events in a series, and the common repeat rules (daily, weekly by weekday, monthly by
 // date or by weekday like "2nd Tuesday", yearly; count/until/except).
 const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+const WINDOWS_ZONES = {
+  'Eastern Standard Time': 'America/New_York', 'Central Standard Time': 'America/Chicago', 'Mountain Standard Time': 'America/Denver',
+  'US Mountain Standard Time': 'America/Phoenix', 'Pacific Standard Time': 'America/Los_Angeles', 'Alaskan Standard Time': 'America/Anchorage',
+  'Hawaiian Standard Time': 'Pacific/Honolulu', 'Atlantic Standard Time': 'America/Halifax', 'Newfoundland Standard Time': 'America/St_Johns',
+  'Canada Central Standard Time': 'America/Regina', 'Mexico Standard Time': 'America/Mexico_City', 'SA Pacific Standard Time': 'America/Bogota',
+  'E. South America Standard Time': 'America/Sao_Paulo', 'Argentina Standard Time': 'America/Argentina/Buenos_Aires',
+  'GMT Standard Time': 'Europe/London', 'Greenwich Standard Time': 'Atlantic/Reykjavik', 'UTC': 'UTC', 'W. Europe Standard Time': 'Europe/Berlin',
+  'Romance Standard Time': 'Europe/Paris', 'Central Europe Standard Time': 'Europe/Budapest', 'Central European Standard Time': 'Europe/Warsaw',
+  'GTB Standard Time': 'Europe/Bucharest', 'FLE Standard Time': 'Europe/Kiev', 'E. Europe Standard Time': 'Europe/Chisinau',
+  'Russian Standard Time': 'Europe/Moscow', 'Turkey Standard Time': 'Europe/Istanbul', 'Israel Standard Time': 'Asia/Jerusalem',
+  'South Africa Standard Time': 'Africa/Johannesburg', 'Egypt Standard Time': 'Africa/Cairo', 'Arabian Standard Time': 'Asia/Dubai',
+  'India Standard Time': 'Asia/Kolkata', 'Pakistan Standard Time': 'Asia/Karachi', 'Bangladesh Standard Time': 'Asia/Dhaka',
+  'SE Asia Standard Time': 'Asia/Bangkok', 'Singapore Standard Time': 'Asia/Singapore', 'China Standard Time': 'Asia/Shanghai',
+  'Taipei Standard Time': 'Asia/Taipei', 'Tokyo Standard Time': 'Asia/Tokyo', 'Korea Standard Time': 'Asia/Seoul',
+  'AUS Eastern Standard Time': 'Australia/Sydney', 'E. Australia Standard Time': 'Australia/Brisbane', 'Cen. Australia Standard Time': 'Australia/Adelaide',
+  'W. Australia Standard Time': 'Australia/Perth', 'New Zealand Standard Time': 'Pacific/Auckland',
+};
 function parseICS(text, from, to) {
   const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
   const out = [], events = [];
   let ev = null;
-  // A wall-clock time in a named time zone, as the real moment. A zone Chrome doesn't
-  // know (Outlook's Windows names) falls back to this computer's time.
+  // A wall-clock time in a named time zone, as the real moment. Outlook uses Windows
+  // names for the common zones; a zone Chrome still doesn't know falls back to this
+  // computer's time.
   const zoned = (y, mo, d, hh, mm, ss, tz) => {
     const wall = Date.UTC(y, mo, d, hh, mm, ss);
+    tz = WINDOWS_ZONES[tz] || tz;
     try {
       const f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
       const offset = (t) => { const p = Object.fromEntries(f.formatToParts(t).map((x) => [x.type, +x.value])); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - t; };
@@ -1809,7 +1896,8 @@ async function getCalendar() {
   const lists = await Promise.allSettled(links.map(async (u) => {
     const r = await fetch(u, { cache: 'no-store' });
     if (!r.ok) throw new Error(r.status);
-    return parseICS(await r.text(), from, to).map((x) => ({ ...x, cal: /(^|\.)icloud\.com$/.test(new URL(u).hostname) ? 'icloud' : 'google' }));
+    const cal = calService(u)?.cal || 'google';
+    return parseICS(await r.text(), from, to).map((x) => ({ ...x, cal }));
   }));
   const failed = lists.filter((x) => x.status === 'rejected').length;
   if (failed === links.length) {
@@ -1860,6 +1948,8 @@ function calendarWidget(size) {
 function eventLink(e) {
   if (e.url) return e.url;
   if (e.cal === 'icloud') return 'https://www.icloud.com/calendar/';
+  if (e.cal === 'outlook') return 'https://outlook.live.com/calendar/';
+  if (e.cal === 'office') return 'https://outlook.office.com/calendar/';
   const d = e.start;
   return `https://calendar.google.com/calendar/r/day/${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
 }
@@ -1881,7 +1971,10 @@ async function saveCalendarLinks() {
     renderWidgets();
     return;
   }
-  const ok = await chrome.permissions.request({ origins: CAL_ORIGINS }).catch(() => false);
+  // Ask only for the services these links are on.
+  const services = links.map(calService);
+  if (services.includes(undefined)) { note.textContent = 'Glass Tab can read Google Calendar, iCloud and Outlook links. Check each link is one of those.'; return; }
+  const ok = await chrome.permissions.request({ origins: [...new Set(services.map((x) => x.origin))] }).catch(() => false);
   if (!ok) { note.textContent = 'Glass Tab needs permission to read your calendar link.'; return; }
   await cacheSet('calLinks', links);
   await cacheSet('calCache', null);
@@ -2023,11 +2116,22 @@ function endDrag(e) {
   drag = null;
 }
 
+let renderedAt = 0, renderedDay = '';
 function renderWidgets() {
   focusViews.clear();
   todoViews.clear();
   $('#widgets').replaceChildren(...S.layout.map(buildWidget));
+  renderedAt = Date.now();
+  renderedDay = new Date().toDateString();
 }
+// A new tab left open goes stale: countdowns and "Today" in the calendar after midnight,
+// weather after a while. Redraw after midnight, or on coming back after half an hour,
+// but never under someone typing in or arranging the widgets.
+function refreshWidgets(afterAway) {
+  if (document.hidden || editing || drag || $('#widgets').contains(document.activeElement)) return;
+  if (new Date().toDateString() !== renderedDay || (afterAway && Date.now() - renderedAt > 30 * 60e3)) renderWidgets();
+}
+document.addEventListener('visibilitychange', () => refreshWidgets(true));
 
 function setEditing(on) {
   editing = on;
@@ -2442,6 +2546,22 @@ async function loadPhoto() {
 // and the photo stay on this computer and aren't in the file.
 // Sends what you typed (and your email, only if you add one) as an email to the
 // developer. The subject is always the same so it can be filtered into its own folder.
+// Technical details that help with a bug report. Only the kind of setting, never what's in
+// it: no name, city, notes, tasks, sites or links.
+function diagnostics() {
+  const ua = navigator.userAgentData;
+  const chromeVersion = ua?.brands?.find((b) => /Chrome/.test(b.brand))?.version || navigator.userAgent.match(/Chrome\/([\d.]+)/)?.[1] || '?';
+  const m = mode(), key = wallpaperKey(m);
+  return [
+    `Glass Tab ${hasChrome ? chrome.runtime.getManifest().version : '?'} · Chrome ${chromeVersion} · ${ua?.platform || navigator.platform} · ${navigator.language}`,
+    `Screen ${screen.width}×${screen.height} @${devicePixelRatio}x · window ${innerWidth}×${innerHeight}`,
+    `Look: ${S.appearance} (${m}) · wallpaper ${key}${S.wpColors[wpColorKey(m, key)] ? ' (own colors)' : ''} · ${S.animated ? `${S.fps} fps ×${S.speed}` : 'still'}${reduceMotion.matches ? ' · reduce motion' : ''}${lampOn ? ` · lamp ${lampDraw ? 'GPU' : 'fallback'}` : ''}`,
+    `Glass: blur ${S.blur} · tint ${S.tint}${S.liquid ? ' · liquid' : ''}${S.solidGlass ? ' · solid' : ''}${S.tiles ? '' : ' · no tiles'} · clock ${S.clockFont}/${S.clockStyle}`,
+    `Widgets: ${S.layout.map((w) => `${w.k} ${w.size}`).join(', ') || 'none'}`,
+    `Weather: ${S.useLocation ? 'location' : S.city ? 'city' : 'not set'} · calendars ${calCount} · to-do ${todoSync ? `${todoSync.provider}${syncProblem ? ` (${syncProblem})` : ''}` : 'local'}`,
+    `Glass Google ${googleOn ? 'on' : 'off'} · settings waiting to sync: ${[...unsynced].join(', ') || 'none'}`,
+  ].join('\n');
+}
 async function sendFeedback() {
   const text = $('#fbText').value.trim(), email = $('#fbEmail').value.trim();
   const btn = $('#fbSend'), note = $('#fbNote');
@@ -2454,6 +2574,7 @@ async function sendFeedback() {
   form.append('message', text);
   if (email) form.append('email', email);
   form.append('version', hasChrome ? chrome.runtime.getManifest().version : '');
+  if ($('#fbDiag').checked) form.append('details', diagnostics());
   btn.disabled = true;
   btn.textContent = 'Sending…';
   note.textContent = '';
@@ -2714,20 +2835,33 @@ loadPhoto();
   focusState = freshFocus(await cacheGet('focus'));
   drawFocus();
   if (!hasChrome) return;
-  const stored = migrate(await chrome.storage.sync.get(null));
+  const raw = await chrome.storage.sync.get(null);
+  synced = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, JSON.stringify(v)]));
+  // Settings changed on this computer that never reached sync keep this computer's copy.
+  for (const k of storedUnsynced()) if (k in S) unsynced.add(k);
+  const stored = migrate({ ...raw, ...Object.fromEntries([...unsynced].map((k) => [k, S[k]])) });
   if (JSON.stringify(stored) !== JSON.stringify(S)) { S = stored; mirror(); renderAll(); }
+  if (unsynced.size) flushSave();
   chrome.storage.sync.remove('widgets'); // replaced by "layout"
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.focus) { focusState = freshFocus(changes.focus.newValue); drawFocus(); }
     if (area === 'local' && changes.photo) loadPhoto();
-    // Another tab changed settings. Ignore the echo of this tab's own recent save.
-    if (area === 'sync' && Date.now() - lastSave > 1500) {
-      const next = { ...S };
-      for (const [k, { newValue }] of Object.entries(changes)) next[k] = newValue;
-      const merged = migrate(next);
-      if (JSON.stringify(merged) !== JSON.stringify(S)) { S = merged; mirror(); renderAll(); }
+    if (area !== 'sync') return;
+    // Another tab or computer changed settings. Skip the echoes of this tab's own saves,
+    // and settings this tab has a newer value of on its way.
+    const next = { ...S };
+    let theirs = false;
+    for (const [k, { newValue }] of Object.entries(changes)) {
+      const json = JSON.stringify(newValue);
+      synced[k] = json;
+      if (sent[k]?.includes(json) || unsynced.has(k)) continue;
+      next[k] = newValue;
+      theirs = true;
     }
+    if (!theirs) return;
+    const merged = migrate(next);
+    if (JSON.stringify(merged) !== JSON.stringify(S)) { S = merged; mirror(); renderAll(); }
   });
 })();
 
@@ -2735,7 +2869,6 @@ loadPhoto();
 // A short walk-through on the first new tab: each step lights up one part of the page
 // with a glass card beside it. Shown once; "Take the tour" in Customize replays it.
 const SHORTCUT = /Mac/i.test(navigator.platform) ? '⌘⇧K' : 'Ctrl+Shift+K';
-$('#newsKey').textContent = SHORTCUT;
 const placed = (k) => S.layout.some((w) => w.k === k);
 const widgetEl = (k) => `.widget[data-k="${k}"]`;
 
@@ -2846,7 +2979,7 @@ const TOUR = [
 ];
 // What's new: one quiet line after an update, offered once to people who already took the
 // setup tour. Raise NEWS_ID (and change the line in newtab.html) when there's something new.
-const NEWS_ID = '1.1.3';
+const NEWS_ID = '1.1.4';
 let activeTour = TOUR;
 const tourSteps = () => activeTour.filter((s) => !s.when || s.when());
 let tourStep = -1;
@@ -2941,7 +3074,7 @@ function closeNews() {
 }
 $('#newsTipLook').addEventListener('click', () => {
   closeNews();
-  toggleGlassBar();
+  openCalendarSettings();
 });
 $('#newsTipKeep').addEventListener('click', closeNews);
 $('#newsTipClose').addEventListener('click', closeNews);
