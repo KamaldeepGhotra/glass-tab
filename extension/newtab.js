@@ -2387,6 +2387,7 @@ function buildPanel() {
       setPanel(false);
       closeToast();
       if (!$('#rate').hidden) closeRate('later');
+      if (!$('#ideas').hidden && !$('#ideasText').value.trim()) closeIdeas('later'); // never throw away a half-written idea
       if (!$('#ggNudge').hidden) $('#ggNudgeLater').click();
       return;
     }
@@ -2398,7 +2399,7 @@ function buildPanel() {
   });
   // Tour and news buttons can open Customize themselves, so a click there doesn't count as outside;
   // nor does Undo on a reset done from the panel.
-  document.addEventListener('click', (e) => { if (!panel.hidden && !panel.contains(e.target) && !gear.contains(e.target) && !e.target.closest('#tour, #toast, #newsTip')) setPanel(false); });
+  document.addEventListener('click', (e) => { if (!panel.hidden && !panel.contains(e.target) && !gear.contains(e.target) && !e.target.closest('#tour, #toast, #newsTip, #ideas')) setPanel(false); });
 }
 
 // Customize search: typing keeps only the sections that match, opens them, and lights up
@@ -2544,8 +2545,6 @@ async function loadPhoto() {
 // ---------- settings backup ----------
 // Export saves the settings as a file; Import reads one back. Sign-ins, calendar links
 // and the photo stay on this computer and aren't in the file.
-// Sends what you typed (and your email, only if you add one) as an email to the
-// developer. The subject is always the same so it can be filtered into its own folder.
 // Technical details that help with a bug report. Only the kind of setting, never what's in
 // it: no name, city, notes, tasks, sites or links.
 function diagnostics() {
@@ -2562,11 +2561,13 @@ function diagnostics() {
     `Glass Google ${googleOn ? 'on' : 'off'} · settings waiting to sync: ${[...unsynced].join(', ') || 'none'}`,
   ].join('\n');
 }
-async function sendFeedback() {
-  const text = $('#fbText').value.trim(), email = $('#fbEmail').value.trim();
-  const btn = $('#fbSend'), note = $('#fbNote');
-  if (!text) { note.textContent = 'Write something first.'; return; }
-  if (email && !$('#fbEmail').checkValidity()) { note.textContent = "That email doesn't look right."; return; }
+// Sends what someone typed (and their email, only if they add one) as an email to the
+// developer. The subject is always the same so it can be filtered into its own folder.
+// Used by Customize › Feedback and the ideas card. Returns true once it's sent.
+async function postFeedback({ text, emailInput, btn, note, details, from }) {
+  const email = emailInput.value.trim();
+  if (!text) { note.textContent = 'Write something first.'; return false; }
+  if (email && !emailInput.checkValidity()) { note.textContent = "That email doesn't look right."; return false; }
   const form = new FormData();
   form.append('access_key', WEB3FORMS_KEY);
   form.append('subject', '[Glass Tab] Feedback');
@@ -2574,20 +2575,28 @@ async function sendFeedback() {
   form.append('message', text);
   if (email) form.append('email', email);
   form.append('version', hasChrome ? chrome.runtime.getManifest().version : '');
-  if ($('#fbDiag').checked) form.append('details', diagnostics());
+  form.append('sent from', from);
+  if (details) form.append('details', diagnostics());
+  const label = btn.textContent;
   btn.disabled = true;
   btn.textContent = 'Sending…';
   note.textContent = '';
+  let ok = false;
   try {
     const j = await (await fetch('https://api.web3forms.com/submit', { method: 'POST', body: form, headers: { Accept: 'application/json' } })).json();
     if (!j.success) throw new Error(j.message);
-    $('#fbText').value = '';
     note.textContent = 'Sent. Thank you!';
+    ok = true;
   } catch {
     note.textContent = "Couldn't send. Check you're online and try again.";
   }
   btn.disabled = false;
-  btn.textContent = 'Send feedback';
+  btn.textContent = label;
+  return ok;
+}
+async function sendFeedback() {
+  const sent = await postFeedback({ text: $('#fbText').value.trim(), emailInput: $('#fbEmail'), btn: $('#fbSend'), note: $('#fbNote'), details: $('#fbDiag').checked, from: 'Customize' });
+  if (sent) $('#fbText').value = '';
 }
 
 function exportSettings() {
@@ -3002,6 +3011,8 @@ function endTour() {
   tourStep = -1;
   // Finishing either tour covers this update's news, so new users don't see it too.
   try { localStorage.setItem('glassTabTour', '1'); localStorage.setItem('glassTabNews', NEWS_ID); } catch {}
+  // A new install starts the ideas card's three days here.
+  cacheGet('ideas').then((x) => { if (!x?.since) cacheSet('ideas', { since: Date.now() }); });
   showFooterTip();
 }
 let tourShown = null;
@@ -3112,6 +3123,40 @@ $('#ggNudgeLater').addEventListener('click', () => {
   cacheSet('ggNudge', { next: Date.now() + GG_SNOOZE });
 });
 
+// ---------- ideas card ----------
+// After three days of use, a card asks what people would like Glass Tab to do, with a
+// box to write it in. "Not now" asks again in two weeks; sending or "Don't ask again"
+// ends it. Nothing is sent unless they press Send. The dates stay on this computer.
+const IDEAS_AFTER = 3 * 864e5, IDEAS_SNOOZE = 14 * 864e5;
+let ideasState = null;
+async function maybeAskIdeas() {
+  if (!hasChrome) return false;
+  ideasState = (await cacheGet('ideas')) || null;
+  // New installs get a start date when they finish the tour. Without one, this is someone
+  // who used Glass Tab before the card existed: they've had their three days, so ask now.
+  if (!ideasState?.since) { ideasState = { since: Date.now() - IDEAS_AFTER }; cacheSet('ideas', ideasState); }
+  if (ideasState.done || Date.now() < (ideasState.next || ideasState.since + IDEAS_AFTER)) return false;
+  if (tourStep >= 0 || !$('#footerTip').hidden) return false;
+  $('#ideas').hidden = false;
+  return true;
+}
+function closeIdeas(how) {
+  $('#ideas').hidden = true;
+  ideasState = how === 'later' ? { ...ideasState, next: Date.now() + IDEAS_SNOOZE } : { ...ideasState, done: true };
+  cacheSet('ideas', ideasState);
+}
+$('#ideasSend').addEventListener('click', async () => {
+  const sent = await postFeedback({ text: $('#ideasText').value.trim(), emailInput: $('#ideasEmail'), btn: $('#ideasSend'), note: $('#ideasNote'), details: false, from: 'Ideas card' });
+  if (!sent) return;
+  $('#ideasText').value = '';
+  $('#ideasNote').textContent = 'Thank you! It went straight to the person who makes Glass Tab.';
+  ideasState = { ...ideasState, done: true };
+  cacheSet('ideas', ideasState);
+  setTimeout(() => { $('#ideas').hidden = true; }, 3500);
+});
+$('#ideasLater').addEventListener('click', () => closeIdeas('later'));
+$('#ideasNever').addEventListener('click', () => closeIdeas('never'));
+
 // ---------- rating and ideas ----------
 // After two weeks of use, once: a small card asking for a rating on the Chrome Web
 // Store and for ideas. Both are links; nothing is sent from Glass Tab. "Not now" asks
@@ -3142,5 +3187,5 @@ try {
   // Wait a moment so the widgets have drawn before the tour measures them.
   if (!localStorage.getItem('glassTabTour')) setTimeout(startTour, 600);
   else if (localStorage.getItem('glassTabNews') !== NEWS_ID) $('#newsTip').hidden = false;
-  else { showFooterTip(); maybeNudgeGoogle().then((shown) => { if (!shown) maybeAskRating(); }); }
+  else { showFooterTip(); maybeNudgeGoogle().then(async (shown) => { if (!shown && !(await maybeAskIdeas())) maybeAskRating(); }); }
 } catch {}

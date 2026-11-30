@@ -449,6 +449,15 @@ textarea.fb::placeholder { color: rgba(var(--ink), .5); }
 /* Rating and ideas card */
 #rate { position: fixed; left: 20px; bottom: 20px; width: 290px; border-radius: 22px; padding: 16px 18px 12px; z-index: 6; animation: cardIn .4s ease-out both; }
 #rate[hidden] { display: none; }
+#ideas { position: fixed; left: 20px; bottom: 20px; width: 310px; border-radius: 22px; padding: 16px 18px 12px; z-index: 6; animation: cardIn .4s ease-out both; }
+#ideas[hidden] { display: none; }
+#ideas h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
+#ideas p { margin: 8px 0; font-size: 13px; line-height: 1.4; }
+#ideas textarea, #ideas input { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; background: rgba(var(--ink), .07); border: 1px solid rgba(var(--ink), .14); border-radius: 10px; color: var(--fg); padding: 8px 10px; font: inherit; font-size: 13px; user-select: text; -webkit-user-select: text; }
+#ideas textarea { resize: vertical; }
+#ideas textarea::placeholder, #ideas input::placeholder { color: rgba(var(--ink), .5); }
+#ideas .chip.primary { width: 100%; background: var(--on-bg); color: var(--on-fg); border-color: transparent; font-weight: 600; }
+#ideas .note:empty { display: none; }
 #rate h2 { margin: 0 0 4px; font-size: 16px; font-weight: 600; }
 #rate p { margin: 8px 0; font-size: 13px; line-height: 1.4; }
 #rate .chip { display: block; text-align: center; text-decoration: none; }

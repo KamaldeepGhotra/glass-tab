@@ -48,7 +48,7 @@ After editing files, click the reload icon on the Glass Tab card in `chrome://ex
 node tests/run.mjs
 ```
 
-Each test file starts Google Chrome with a throwaway profile (never your own), loads `extension/` unpacked and drives it over the DevTools Protocol. Needs Node 22 or later. Set `CHROME` to use another Chrome binary. Run one file with `node tests/sync.test.mjs`.
+Each test file starts Google Chrome headless (no window) with a throwaway profile (never your own), loads `extension/` unpacked and drives it over the DevTools Protocol. Run with `HEADED=1` to watch it in a real window. Needs Node 22 or later. Set `CHROME` to use another Chrome binary. Run one file with `node tests/sync.test.mjs`.
 
 ## License
 

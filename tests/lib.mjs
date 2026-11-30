@@ -10,6 +10,8 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function launch(ext = EXT, port = 9334) {
   const profile = mkdtempSync(join(tmpdir(), 'gt-profile-'));
   const proc = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
+    // No window by default, so tests don't take over the screen. HEADED=1 shows Chrome.
+    ...(process.env.HEADED ? [] : ['--headless=new', '--window-size=1600,1000']),
     `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, '--enable-unsafe-extension-debugging',
     '--no-first-run', '--no-default-browser-check', '--disable-sync', 'about:blank'], { stdio: 'ignore' });
   let ver;
@@ -39,10 +41,15 @@ export async function launch(ext = EXT, port = 9334) {
     }
     throw new Error('no worker');
   };
+  // Waits until an expression is true in the page (or gives up), instead of a fixed sleep.
+  const until = async (sid, expr, ms = 5000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await evalIn(sid, expr)) return true;
+    return false;
+  };
   const results = []; let failed = 0;
   const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`); if (!ok) failed++; };
   const done = () => { console.log(results.join('\n')); console.log(failed ? `${failed} failed` : 'all passed'); proc.kill(); process.exit(failed ? 1 : 0); };
   // Skip the tour and one-time cards, so tests see the plain page.
   const quiet = `localStorage.setItem('glassTabTour','1'); localStorage.setItem('glassTabNews', NEWS_ID); localStorage.setItem('glassTabFooterTip','1')`;
-  return { quiet, send, events, extId, attach, evalIn, openTab, worker, check, done, page: `chrome-extension://${extId}/newtab.html` };
+  return { until, quiet, send, events, extId, attach, evalIn, openTab, worker, check, done, page: `chrome-extension://${extId}/newtab.html` };
 }

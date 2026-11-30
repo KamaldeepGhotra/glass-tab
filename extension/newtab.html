@@ -50,6 +50,18 @@
     <div class="rate-btns"><button id="ggNudgeLater" class="linkish">Not now</button></div>
   </div>
 
+  <div id="ideas" class="glass" hidden role="dialog" aria-labelledby="ideasTitle">
+    <h2 id="ideasTitle">What should Glass Tab do next?</h2>
+    <p>Glass Tab is made by one person, and every idea is read. What would you like it to do, or what bugs you about it?</p>
+    <textarea id="ideasText" rows="3" maxlength="2000" placeholder="Your idea, wish or bug" aria-label="Your idea"></textarea>
+    <input id="ideasEmail" type="email" maxlength="100" placeholder="Your email, optional, for a reply" aria-label="Your email, optional">
+    <button id="ideasSend" class="chip primary">Send</button>
+    <p class="note" id="ideasNote" aria-live="polite"></p>
+    <div class="rate-btns">
+      <button id="ideasLater" class="linkish">Not now</button>
+      <button id="ideasNever" class="linkish">Don't ask again</button>
+    </div>
+  </div>
   <div id="rate" class="glass" hidden role="dialog" aria-labelledby="rateTitle">
     <h2 id="rateTitle">Enjoying Glass Tab?</h2>
     <p>A rating on the Chrome Web Store helps other people find it.</p>

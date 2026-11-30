@@ -60,13 +60,13 @@ try {
   await evalIn(a.sid, `S.name = 'From A'; save(); 1`);
   await sleep(1100);
   await evalIn(b.sid, `S.clockSize = 99; save(); 1`);
-  await sleep(1600);
-  check('tab A gets B change made right after its own', (await evalIn(a.sid, `S.clockSize`)) === 99);
-  check('tab B gets A change', (await evalIn(b.sid, `S.name`)) === 'From A');
+  check('tab A gets B change made right after its own', await c.until(a.sid, `S.clockSize === 99`));
+  check('tab B gets A change', await c.until(b.sid, `S.name === 'From A'`));
   await evalIn(a.sid, `S.greeting = false; save(); 1`);
-  await sleep(1400);
+  // Tab A is in the background now, where Chrome runs timers late: wait for its save.
+  await c.until(a.sid, `chrome.storage.sync.get('greeting').then((x) => x.greeting === false)`);
   sy = await syncGet(a.sid);
-  check('tab A save keeps B setting', sy.clockSize === 99 && sy.greeting === false);
+  check('tab A save keeps B setting', sy.clockSize === 99 && sy.greeting === false, JSON.stringify({ c: sy.clockSize, g: sy.greeting }));
 
   // Pinned sites with a port.
   const pin = (t) => evalIn(a.sid, `pinSite(${JSON.stringify(t)}, '')`);
@@ -89,14 +89,13 @@ try {
   await c.send('Target.activateTarget', { targetId: a.t }); await sleep(300);
   check('tab A visible', await evalIn(a.sid, `!document.hidden`));
   await evalIn(a.sid, `S.layout = tidyLayout(['notes', 'countdown']); renderWidgets(); document.querySelector('#widgets').firstElementChild.dataset.mark = '1'; renderedDay = 'yesterday'; 1`);
-  await sleep(1300);
+  await c.until(a.sid, `!document.querySelector('#widgets [data-mark]')`);
   check('widgets redraw after midnight', await evalIn(a.sid, `!document.querySelector('#widgets [data-mark]') && renderedDay === new Date().toDateString()`));
   await evalIn(a.sid, `document.querySelector('#widgets textarea').focus(); document.querySelector('#widgets').firstElementChild.dataset.mark = '1'; renderedDay = 'yesterday'; 1`);
   await sleep(1300);
   check('no redraw while typing', await evalIn(a.sid, `!!document.querySelector('#widgets [data-mark]')`));
   await evalIn(a.sid, `document.activeElement.blur(); 1`);
-  await sleep(1300);
-  check('redraws once typing stops', await evalIn(a.sid, `!document.querySelector('#widgets [data-mark]')`));
+  check('redraws once typing stops', await c.until(a.sid, `!document.querySelector('#widgets [data-mark]')`));
 
   // No page errors across all of it.
   const errs = c.events.filter((e) => e.method === 'Runtime.exceptionThrown');

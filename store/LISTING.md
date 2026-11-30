@@ -27,7 +27,8 @@ If the dashboard says it can't submit, click **Why can't I submit?** at the top.
 **Current version:** 1.1.4, zip `store/glass-tab-1.1.4.zip`.
 **Since the last listing update:** 1.1.4 adds Outlook calendars (outlook.com and work or school
 Outlook) to the calendar widget, and technical details with feedback (versions and which settings
-are on, nothing personal; can be unticked). Fixes: notes and tasks typed just before closing a tab
+are on, nothing personal; can be unticked). After three days of use, a card asks what people would
+like Glass Tab to do next, with a box to send an idea (Not now asks again in two weeks). Fixes: notes and tasks typed just before closing a tab
 are no longer lost; settings keep syncing when notes are too long for Chrome sync; two open tabs no
 longer undo each other's changes; dates and phone numbers in the search bar are searched instead of
 calculated; pinned sites like `localhost:3000` work; the lava lamp no longer goes blank with many
