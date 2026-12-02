@@ -208,6 +208,11 @@
 
     <details class="group" data-group="calendar" data-words="events ical icloud google outlook microsoft">
       <summary><span>Calendar</span><span class="sum" id="sumCalendar"></span></summary>
+      <div id="calAccounts" hidden>
+        <button data-cal="google" class="chip wide"></button>
+        <button data-cal="microsoft" class="chip wide"></button>
+        <p class="note">Signing in shows all your calendars on that account. For iCloud, or to skip signing in, paste a calendar's link below.</p>
+      </div>
       <textarea id="calLinks" rows="2" placeholder="Paste your calendar's iCal link" aria-label="Calendar links, one per line"></textarea>
       <button id="calSave" class="chip wide">Link calendar</button>
       <p class="note" id="calNote"></p>

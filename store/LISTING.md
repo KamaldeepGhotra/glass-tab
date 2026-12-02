@@ -195,7 +195,7 @@ Optional and only requested when the user turns on "Search bar finds bookmarks a
 
 **identity justification** (only if the dashboard shows this box)
 ```
-Optional and only requested when the user chooses to sign in to Google Tasks or Microsoft To Do from the to-do widget's settings. Used to open Chrome's sign-in window for that service.
+Optional and only requested when the user chooses to sign in to Google Tasks or Microsoft To Do from the to-do widget's settings, or to Google Calendar or Outlook from the calendar widget's settings. Used to open Chrome's sign-in window for that service.
 ```
 
 **Host permission justification** (one box for all sites)
@@ -207,6 +207,7 @@ www.google.com: restyles Google search results when the user turns on glass Goog
 calendar.google.com, *.icloud.com, outlook.live.com and outlook.office365.com: read the iCal link of the calendar the user links. Only the service each link is on is requested.
 api.todoist.com: read and update the tasks in the Todoist project the user picks for the to-do widget.
 tasks.googleapis.com, graph.microsoft.com and login.microsoftonline.com: sign in to and read and update the Google Tasks or Microsoft To Do list the user picks for the to-do widget.
+www.googleapis.com, graph.microsoft.com and login.microsoftonline.com: sign in to Google Calendar or Outlook and read the coming week's events for the calendar widget (read only), when the user signs in from the calendar settings.
 ```
 
 ### Are you using remote code?

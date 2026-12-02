@@ -68,6 +68,19 @@ How sign-in works:
 - Google's sign-in gives an access token that lasts an hour.
 - After that, Glass Tab gets a new one quietly (`prompt=none`) while the user is signed in to Google. Only if that fails does the widget ask them to sign in again.
 
+## Calendar sign-in
+
+The calendar widget can sign in to Google Calendar and Outlook with the same app
+registrations (`CAL_ACCOUNTS` in the calendar section of `newtab.js`). It's offered under
+the same rules as the to-do services (client ID set, `SYNC_TESTING`). It only reads.
+
+- **Google:** enable the **Google Calendar API** in the same project. Under **Data access**,
+  add `https://www.googleapis.com/auth/calendar.readonly` (also a *sensitive* scope, so
+  add it to the verification request). Calendars ticked in Google Calendar's sidebar are shown.
+- **Microsoft:** under **API permissions**, also add **Microsoft Graph › Delegated › Calendars.Read**.
+  All the account's calendars are shown.
+- Sign-in details are in `chrome.storage.local` (`calSignIn`), never in synced settings.
+
 ## Testing first, then everyone
 
 `SYNC_TESTING` (next to `SYNC_CLIENT_IDS`) keeps a service out of the store version

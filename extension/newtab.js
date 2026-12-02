@@ -1138,9 +1138,10 @@ const SYNC = {
       let next;
       try { next = await this.tokens({ grant_type: 'refresh_token', refresh_token: auth.refresh }); } catch { next = await this.signIn(null, false); }
       Object.assign(auth, next);
-      saveSyncConfig();
+      this.save();
       return auth.access;
     },
+    save() { saveSyncConfig(); },
     async pages(url) {
       const out = [];
       for (let i = 0; url && i < 10; i++) { const r = await syncFetch(url); out.push(...r.value); url = r['@odata.nextLink']; }
@@ -1178,9 +1179,10 @@ const SYNC = {
     async token(auth, force) {
       if (!force && auth.access && Date.now() < auth.expires) return auth.access;
       Object.assign(auth, await this.signIn(null, false));
-      saveSyncConfig();
+      this.save();
       return auth.access;
     },
+    save() { saveSyncConfig(); },
     async pages(url) {
       const out = [];
       let page = null;
@@ -1881,13 +1883,77 @@ function parseICS(text, from, to) {
   return out;
 }
 
+// Signing in instead of pasting links: every calendar on a Google or Microsoft account,
+// read only. It reuses the to-do sync sign-in (same app registrations) with a calendar
+// permission instead of a tasks one. Sign-in details stay in local storage (calSignIn).
+// iCloud has no sign-in for apps, so it still needs links.
+const localDay = (s) => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
+const CAL_ACCOUNTS = {
+  google: Object.assign(Object.create(SYNC.google), {
+    name: 'Google Calendar',
+    origins: ['https://www.googleapis.com/*'],
+    scope: 'https://www.googleapis.com/auth/calendar.readonly',
+    api: 'https://www.googleapis.com/calendar/v3',
+    save() { cacheSet('calSignIn', calSignIn); },
+    // The calendars ticked in Google Calendar's sidebar, repeats already expanded by Google.
+    async events(from, to) {
+      const cals = (await calFetch('google', `${this.api}/users/me/calendarList?maxResults=250`)).items || [];
+      const q = new URLSearchParams({ timeMin: from.toISOString(), timeMax: to.toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
+      const lists = await Promise.all(cals.filter((c) => c.selected).map((c) => calFetch('google', `${this.api}/calendars/${encodeURIComponent(c.id)}/events?${q}`)));
+      return lists.flatMap((r) => r.items || []).filter((e) => e.status !== 'cancelled' && e.start).map((e) => ({
+        title: e.summary || '(No title)', allDay: !!e.start.date, cal: 'google',
+        start: e.start.date ? localDay(e.start.date) : new Date(e.start.dateTime),
+        end: e.end.date ? localDay(e.end.date) : new Date(e.end.dateTime),
+        ...(e.htmlLink ? { url: e.htmlLink } : {}),
+      }));
+    },
+  }),
+  // Outlook and Office 365 calendars through Microsoft Graph. Graph gives times in UTC.
+  microsoft: Object.assign(Object.create(SYNC.microsoft), {
+    name: 'Outlook',
+    origins: ['https://graph.microsoft.com/*', 'https://login.microsoftonline.com/*'],
+    scope: 'Calendars.Read offline_access',
+    graph: 'https://graph.microsoft.com/v1.0/me',
+    save() { cacheSet('calSignIn', calSignIn); },
+    async events(from, to) {
+      const all = async (url) => {
+        const out = [];
+        for (let i = 0; url && i < 10; i++) { const r = await calFetch('microsoft', url); out.push(...r.value); url = r['@odata.nextLink']; }
+        return out;
+      };
+      const cals = await all(`${this.graph}/calendars?$select=id`);
+      const q = `startDateTime=${from.toISOString()}&endDateTime=${to.toISOString()}&$top=100&$select=subject,start,end,isAllDay,isCancelled,webLink`;
+      const lists = await Promise.all(cals.map((c) => all(`${this.graph}/calendars/${encodeURIComponent(c.id)}/calendarView?${q}`)));
+      return lists.flat().filter((e) => !e.isCancelled).map((e) => ({
+        title: e.subject || '(No title)', allDay: !!e.isAllDay, cal: 'outlook',
+        start: e.isAllDay ? localDay(e.start.dateTime) : new Date(`${e.start.dateTime.replace(/Z$/, '')}Z`),
+        end: e.isAllDay ? localDay(e.end.dateTime) : new Date(`${e.end.dateTime.replace(/Z$/, '')}Z`),
+        ...(e.webLink ? { url: e.webLink } : {}),
+      }));
+    },
+  }),
+};
+let calSignIn = {};          // { google: auth, microsoft: auth } for the accounts signed in
+const calProblem = new Set(); // accounts whose sign-in needs the user again
+// A request to a signed-in calendar account. A rejected sign-in is refreshed once.
+async function calFetch(k, url) {
+  const p = CAL_ACCOUNTS[k], auth = calSignIn[k];
+  try { return await jsonFetch(url, { token: await p.token(auth) }); } catch (e) {
+    if (e.status !== 401) throw e;
+    return jsonFetch(url, { token: await p.token(auth, true) });
+  }
+}
+const calAccounts = () => Object.keys(calSignIn).filter((k) => CAL_ACCOUNTS[k] && syncOffered(k));
+
 const calLink = (u) => u.trim().replace(/^webcal:/i, 'https:');
-// Each link loads on its own, so one broken link doesn't hide the others. Offline, the
-// last events Glass Tab saw are shown instead, marked as not up to date.
+// Each link and account loads on its own, so one broken one doesn't hide the others.
+// Offline, the last events Glass Tab saw are shown instead, marked as not up to date.
 async function getCalendar() {
   const links = ((await cacheGet('calLinks')) || []).map(calLink).filter(Boolean);
-  if (!links.length) return null;
-  const cached = await cacheGet('calCache'), key = `v3|${links.join()}`;
+  calSignIn = (await cacheGet('calSignIn')) || {};
+  const accounts = calAccounts();
+  if (!links.length && !accounts.length) return null;
+  const cached = await cacheGet('calCache'), key = `v4|${accounts.join()}|${links.join()}`;
   const fromCache = (c) => ({ events: c.events.map((x) => ({ ...x, start: new Date(x.start), end: new Date(x.end) })).filter((x) => +x.end > Date.now() || x.allDay), failed: c.failed || 0, at: c.at });
   if (cached && cached.key === key && Date.now() - cached.at < 15 * 60e3) return fromCache(cached);
   const from = new Date(); from.setHours(0, 0, 0, 0);
@@ -1898,9 +1964,13 @@ async function getCalendar() {
     if (!r.ok) throw new Error(r.status);
     const cal = calService(u)?.cal || 'google';
     return parseICS(await r.text(), from, to).map((x) => ({ ...x, cal }));
-  }));
+  }).concat(accounts.map((k) => CAL_ACCOUNTS[k].events(from, to).then((list) => { calProblem.delete(k); return list; }, (e) => {
+    if (e.status === 401 || e.status === 403) calProblem.add(k);
+    throw e;
+  }))));
+  if (accounts.length) syncPanel();
   const failed = lists.filter((x) => x.status === 'rejected').length;
-  if (failed === links.length) {
+  if (failed === lists.length) {
     if (cached?.key === key) return { ...fromCache(cached), stale: true };
     throw new Error('Calendar not loaded');
   }
@@ -1952,6 +2022,43 @@ function eventLink(e) {
   if (e.cal === 'office') return 'https://outlook.office.com/calendar/';
   const d = e.start;
   return `https://calendar.google.com/calendar/r/day/${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+// Customize › Calendar: sign in to (or out of) Google or Outlook. Chrome's permission
+// prompt has to come straight from the click, so it's asked for first.
+async function calAccountClick(k) {
+  const p = CAL_ACCOUNTS[k], note = $('#calNote');
+  if (calSignIn[k] && !calProblem.has(k)) {
+    delete calSignIn[k];
+    await cacheSet('calSignIn', calSignIn);
+    note.textContent = `Signed out of ${p.name}.`;
+  } else {
+    const ok = await chrome.permissions.request({ origins: p.origins, permissions: ['identity'] }).catch(() => false);
+    if (!ok) { note.textContent = `Glass Tab needs permission to reach ${p.name}.`; return; }
+    note.textContent = 'Signing in…';
+    try { calSignIn[k] = await p.signIn(null); } catch { note.textContent = `${p.name} sign-in didn't finish. Try again.`; return; }
+    calProblem.delete(k);
+    await cacheSet('calSignIn', calSignIn);
+    if (!S.layout.some((w) => w.k === 'calendar')) { setWidgetOn('calendar', true); update(); }
+    note.textContent = `Signed in. Showing your ${p.name} calendars.`;
+  }
+  await cacheSet('calCache', null);
+  syncPanel();
+  renderWidgets();
+}
+// Signing in or out in another tab.
+if (hasChrome) chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.calSignIn) { calSignIn = changes.calSignIn.newValue || {}; syncPanel(); }
+});
+function drawCalAccounts() {
+  let any = false;
+  document.querySelectorAll('#calAccounts button').forEach((b) => {
+    const k = b.dataset.cal, p = CAL_ACCOUNTS[k];
+    b.hidden = !syncOffered(k);
+    any ||= !b.hidden;
+    b.textContent = calProblem.has(k) ? `Sign in to ${p.name} again` : calSignIn[k] ? `Signed in to ${p.name} · Sign out` : `Sign in with ${k === 'google' ? 'Google' : 'Microsoft'}`;
+  });
+  $('#calAccounts').hidden = !any;
 }
 
 function openCalendarSettings() {
@@ -2308,6 +2415,8 @@ function buildPanel() {
   buildSyncSettings();
   $('#calSave').addEventListener('click', saveCalendarLinks);
   cacheGet('calLinks').then((l) => { if (l?.length) { $('#calLinks').value = l.join('\n'); calCount = l.length; syncPanel(); } });
+  cacheGet('calSignIn').then((a) => { calSignIn = a || {}; syncPanel(); });
+  document.querySelectorAll('#calAccounts button').forEach((b) => b.addEventListener('click', () => calAccountClick(b.dataset.cal)));
   $('#appearance').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { S.appearance = b.dataset.mode; update(); }));
   for (const [key, f] of Object.entries(FONTS)) {
     $('#fonts').append(h('button', { 'data-key': key, style: `font-family: ${f.stack.replaceAll('"', "'")}`, onclick: () => { S.clockFont = key; update(); } }, f.name));
@@ -2776,7 +2885,8 @@ function drawSummaries() {
   set('#sumGreeting', `${S.greeting ? 'Greeting on' : 'Greeting off'} · quote ${{ off: 'off', caption: 'under clock', widget: 'widget' }[S.quote]}`);
   set('#sumWidgets', `${S.layout.length} on`);
   set('#sumTodo', todoSync ? `${SYNC[todoSync.provider].name}${syncProblem === 'signin' ? ' · sign in again' : ''}` : 'On this computer');
-  set('#sumCalendar', calCount ? `${calCount} linked` : 'Not linked');
+  const signedIn = calAccounts().map((k) => CAL_ACCOUNTS[k].name);
+  set('#sumCalendar', [...signedIn, ...(calCount ? [`${calCount} linked`] : [])].join(' · ') || 'Not linked');
   set('#sumWeather', S.useLocation ? S.coordsName || 'Your location' : S.city || 'No city yet');
   set('#sumChrome', `Glass Google ${googleOn ? 'on' : 'off'}`);
   set('#sumBackup', 'Export or import');
@@ -2787,6 +2897,7 @@ function syncPanel() {
   buildSwatches();
   drawColorEditor();
   drawSyncSettings();
+  drawCalAccounts();
   $('#wallpaperTitle').textContent = mode() === 'light' ? 'Light mode wallpaper' : 'Dark mode wallpaper';
   drawSummaries();
   const set = modeSet();
