@@ -75,6 +75,8 @@ html { background: var(--base); }
 #waves { position: absolute; inset: 0; }
 #waves:empty { display: none; }
 #waves svg { position: absolute; inset: 0; width: 100%; height: 100%; will-change: transform; mix-blend-mode: var(--layer-blend, normal); transform-origin: 50% 20%; }
+/* Orbit turns around the middle, so its rings must reach past the picture's edges. */
+#waves[data-scene="orbit"] svg { transform-origin: 50% 50%; overflow: visible; }
 
 /* Blends the page into the toolbar */
 #fade { position: fixed; left: 0; right: 0; top: 0; height: 140px; background: linear-gradient(var(--bar), transparent); z-index: -1; pointer-events: none; }

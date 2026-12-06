@@ -19,6 +19,9 @@ const PRESETS = {
   lights:   scene('Northern lights', 'lights', '#030914', ['#3de6aa', '#8a6bff', '#2f8cff']),
   lava:     scene('Lava', 'lava', '#14051d', ['#ff4f7b', '#ff9a3c', '#9646ff']),
   lamp:     scene('Lava lamp', 'lamp', '#140726', ['#ff3d8b', '#3a1067', '#ffb3d1']),
+  bokeh:    scene('Bokeh', 'bokeh', '#0a0710', ['#ffb347', '#ff5e8a', '#5ec8ff']),
+  contours: scene('Contours', 'contours', '#071311', ['#1f9c80', '#52d1ae', '#d2f9e8']),
+  orbit:    scene('Orbit', 'orbit', '#05060f', ['#ffb56b', '#8fa8ff', '#e6e9ff']),
   aurora:   { name: 'Aurora',   base: '#05080d', c: ['#12a4b8', '#6a30d8', '#1db87f'] },
   sunset:   { name: 'Sunset',   base: '#0e0707', c: ['#ff6a3d', '#c4195e', '#ffad42'] },
   neon:     { name: 'Neon',     base: '#07050f', c: ['#ff2e93', '#6200ff', '#00d9ff'] },
@@ -32,6 +35,9 @@ const LIGHT_PRESETS = {
   lights:  scene('Northern lights', 'lights', '#eef4fb', ['#2fc79a', '#8b78ff', '#4a9cff']),
   lava:    scene('Lava', 'lava', '#fdf0f3', ['#ff8fae', '#ffb877', '#b796ff']),
   lamp:    scene('Lava lamp', 'lamp', '#f6f1fc', ['#ff5f9e', '#d9c8f5', '#ffc6df']),
+  bokeh:   scene('Bokeh', 'bokeh', '#fbf6f1', ['#ffb27a', '#ff8fb1', '#8cc8ff']),
+  contours: scene('Contours', 'contours', '#f4f1e8', ['#6f9c86', '#b08968', '#55728f']),
+  orbit:   scene('Orbit', 'orbit', '#f1f3fa', ['#ffb36b', '#7d8fe0', '#a99be8']),
   mist:    { name: 'Mist',    base: '#edf1f9', c: ['#86aaff', '#c39bff', '#73d9e4'] },
   prism:   { name: 'Prism',   base: '#f4f2fb', c: ['#ff8ab5', '#78acff', '#8eeec4'] },
 };
@@ -104,13 +110,86 @@ function lightsParts(base, c) {
   });
   return { bg: base, defs, layers, blend: dark ? 'screen' : 'multiply' };
 }
+// The same "random" numbers every time, so a wallpaper always looks the same.
+const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+// Bokeh: out-of-focus lights at three depths. Far ones are small and nearly sharp, near
+// ones big and soft, and each disc is a little brighter at its rim, like a real lens.
+function bokehParts(base, c) {
+  const dark = isDark(base);
+  const defs = c.map((col, i) => `<radialGradient id="k${i}"><stop offset="0" stop-color="${col}" stop-opacity="${dark ? 0.32 : 0.28}"/><stop offset=".8" stop-color="${col}" stop-opacity="${dark ? 0.5 : 0.42}"/><stop offset=".95" stop-color="${col}" stop-opacity="${dark ? 0.85 : 0.65}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`).join('')
+    + [2, 6, 13].map((d, i) => `<filter id="f${i}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${d}"/></filter>`).join('');
+  const layers = [0, 1, 2].map((i) => {
+    let discs = '';
+    for (let k = 0, n = [30, 17, 9][i]; k < n; k++) {
+      const r = [24, 52, 105][i] * (0.6 + 0.8 * rnd(i * 97 + k * 3));
+      const x = -250 + 2100 * rnd(i * 97 + k * 3 + 1), y = -200 + 1400 * rnd(i * 97 + k * 3 + 2);
+      discs += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r.toFixed(0)}" fill="url(#k${(i + k) % 3})"/>`;
+    }
+    return `<g filter="url(#f${i})">${discs}</g>`;
+  });
+  return { bg: base, defs, layers, blend: dark ? 'screen' : 'multiply' };
+}
+// Contours: a topographic map of a few hills, traced with marching squares. Low ground,
+// middle and peaks each get a color, and every fifth line is drawn heavier, like a real map.
+function contourParts(base, c) {
+  const dark = isDark(base);
+  const hills = [[330, 280, 250, 1], [1160, 660, 330, 0.95], [1320, 170, 190, 0.6], [480, 860, 220, 0.7], [820, 430, 150, 0.45]];
+  const h = (x, y) => hills.reduce((s, [hx, hy, r, a]) => s + a * Math.exp(-((x - hx) ** 2 + (y - hy) ** 2) / (2 * r * r)), 0) + 0.06 * Math.sin(x / 170 + y / 240);
+  const step = 13, x0 = -320, y0 = -260, nx = 173, ny = 119;
+  const v = [];
+  let lo = Infinity, hi = -Infinity;
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    const z = h(x0 + i * step, y0 + j * step);
+    v.push(z); lo = Math.min(lo, z); hi = Math.max(hi, z);
+  }
+  const L = 18, paths = [[], [], []], at = (i, j) => v[j * (nx + 1) + i];
+  for (let l = 1; l <= L; l++) {
+    const z = lo + (hi - lo) * l / (L + 1);
+    let d = '';
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const a = at(i, j), b = at(i + 1, j), cc = at(i + 1, j + 1), e = at(i, j + 1);
+      const X = x0 + i * step, Y = y0 + j * step, pts = [];
+      // Where the level crosses each edge of the cell: top, right, bottom, left.
+      if ((a < z) !== (b < z)) pts.push([X + step * (z - a) / (b - a), Y]);
+      if ((b < z) !== (cc < z)) pts.push([X + step, Y + step * (z - b) / (cc - b)]);
+      if ((e < z) !== (cc < z)) pts.push([X + step * (z - e) / (cc - e), Y + step]);
+      if ((a < z) !== (e < z)) pts.push([X, Y + step * (z - a) / (e - a)]);
+      for (let k = 0; k + 1 < pts.length; k += 2) d += `M${pts[k][0].toFixed(0)} ${pts[k][1].toFixed(0)}L${pts[k + 1][0].toFixed(0)} ${pts[k + 1][1].toFixed(0)}`;
+    }
+    paths[Math.min(2, Math.floor((l - 1) * 3 / L))].push(`<path d="${d}" stroke-width="${l % 5 === 0 ? 2.6 : 1.2}"/>`);
+  }
+  const layers = paths.map((ps, i) => `<g fill="none" stroke="${c[i]}" stroke-linecap="round" stroke-opacity="${dark ? 0.9 : 0.8}">${ps.join('')}</g>`);
+  return { bg: base, defs: '', layers };
+}
+// Orbit: a soft sun behind the clock, rings around it and a moon on each ring. The moons
+// circle the sun when the wallpaper moves; the far stars turn slowly with the outer rings.
+function orbitParts(base, c) {
+  const dark = isDark(base);
+  const defs = `<radialGradient id="sun"><stop offset="0" stop-color="${c[0]}" stop-opacity="${dark ? 0.55 : 0.5}"/><stop offset=".35" stop-color="${c[0]}" stop-opacity="${dark ? 0.18 : 0.16}"/><stop offset="1" stop-color="${c[0]}" stop-opacity="0"/></radialGradient>`
+    + '<filter id="m" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="7"/></filter>';
+  const rings = [[250, 360], [500, 640], [800, 990]];
+  const layers = rings.map((rs, i) => {
+    const col = c[i];
+    let g = i === 0 ? '<circle cx="800" cy="500" r="560" fill="url(#sun)"/>' : '';
+    if (i === 2) for (let k = 0; k < 160; k++) {
+      const a = 2 * Math.PI * rnd(k * 5 + 400), r = 300 + 1200 * Math.sqrt(rnd(k * 5 + 401));
+      g += `<circle cx="${(800 + r * Math.cos(a)).toFixed(0)}" cy="${(500 + r * Math.sin(a)).toFixed(0)}" r="${(0.8 + 1.6 * rnd(k * 5 + 402)).toFixed(1)}" fill="${dark ? '#fff' : col}" opacity="${(0.25 + 0.5 * rnd(k * 5 + 403)).toFixed(2)}"/>`;
+    }
+    rs.forEach((r, k) => {
+      const a = 2 * Math.PI * rnd(i * 11 + k), x = (800 + r * Math.cos(a)).toFixed(0), y = (500 + r * Math.sin(a)).toFixed(0), mr = 7 + 6 * rnd(i * 11 + k + 5);
+      g += `<circle cx="800" cy="500" r="${r}" fill="none" stroke="${col}" stroke-opacity="${dark ? 0.45 : 0.55}" stroke-width="${k ? 1 : 1.8}"/>`
+        + `<circle cx="${x}" cy="${y}" r="${(mr * 2.4).toFixed(0)}" fill="${col}" opacity=".45" filter="url(#m)"/><circle cx="${x}" cy="${y}" r="${mr.toFixed(0)}" fill="${col}"/>`;
+    });
+    return g;
+  });
+  return { bg: base, defs, layers, blend: dark ? 'screen' : 'normal' };
+}
+const SCENES = { silk: silkParts, lights: lightsParts, bokeh: bokehParts, contours: contourParts, orbit: orbitParts };
 function sceneParts(p) {
   if (p.tones) return bandParts(p.tones, p.scene === 'dunes');
-  if (p.scene === 'silk') return silkParts(p.base, p.c);
-  if (p.scene === 'lights') return lightsParts(p.base, p.c);
-  return null; // glow wallpapers (and Lava) are the blurred blobs
+  return SCENES[p.scene]?.(p.base, p.c) || null; // glow wallpapers (and Lava) are the blurred blobs
 }
-const layered = (p) => !!(p.tones || p.scene === 'silk' || p.scene === 'lights');
+const layered = (p) => !!(p.tones || SCENES[p.scene]);
 // The still picture, as an SVG data URL (also Glass Google's background and the swatch).
 const waveCache = {};
 function waveURL(p) {
@@ -298,6 +377,7 @@ function drawWaves(p) {
   $('#waves').innerHTML = layers.map((l) => svgOf(defs, l, wrap)).join('');
   $('#waves').style.background = bg;
   $('#waves').style.setProperty('--layer-blend', blend || 'normal');
+  $('#waves').dataset.scene = sceneKind;
 }
 
 // System fonts only, so nothing is downloaded. Mac fonts first, Windows fallbacks after.
@@ -800,6 +880,16 @@ function stepMotion(now) {
       // Curtains sway sideways and slowly stretch and shrink, like they're breathing.
       const sec = 16 + i * 5;
       el.style.transform = `translateX(${4 * Math.sin(TAU * t / sec + i * 2)}vmax) scaleY(${1 + 0.12 * Math.sin(TAU * t / (sec * 0.7) + i)})`;
+    } else if (sceneKind === 'bokeh') {
+      // Near lights (later layers) drift further, so the depth shows.
+      const sec = 34 - i * 7;
+      el.style.transform = `translate(${(1.5 + 1.5 * i) * Math.sin(TAU * t / sec + i)}vmax, ${(1.5 + 2 * i) * Math.sin(TAU * t / (sec * 1.3) + i * 2)}vmax)`;
+    } else if (sceneKind === 'contours') {
+      // The whole map drifts as one, like looking down from a slow plane.
+      el.style.transform = `translate(${2.5 * Math.sin(TAU * t / 60)}vmax, ${1.8 * Math.sin(TAU * t / 75)}vmax) rotate(${1.5 * Math.sin(TAU * t / 90)}deg)`;
+    } else if (sceneKind === 'orbit') {
+      // Inner rings go round faster, like planets.
+      el.style.transform = `rotate(${(360 * t / [90, 160, 280][i]) % 360}deg)`;
     } else {
       const [sec, start] = (i + 1) % 3 === 0 ? [20, 9] : (i + 1) % 2 === 0 ? [16, 5] : [12, 0];
       const v = -Math.cos(Math.PI * (t + start) / sec);
@@ -3099,7 +3189,7 @@ const TOUR = [
 ];
 // What's new: one quiet line after an update, offered once to people who already took the
 // setup tour. Raise NEWS_ID (and change the line in newtab.html) when there's something new.
-const NEWS_ID = '1.1.4';
+const NEWS_ID = '1.1.5';
 let activeTour = TOUR;
 const tourSteps = () => activeTour.filter((s) => !s.when || s.when());
 let tourStep = -1;
@@ -3196,7 +3286,7 @@ function closeNews() {
 }
 $('#newsTipLook').addEventListener('click', () => {
   closeNews();
-  openCalendarSettings();
+  openPanelAt('wallpaper', '#swatches');
 });
 $('#newsTipKeep').addEventListener('click', closeNews);
 $('#newsTipClose').addEventListener('click', closeNews);

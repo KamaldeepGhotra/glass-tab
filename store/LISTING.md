@@ -24,20 +24,16 @@ Dashboard: <https://chrome.google.com/webstore/devconsole>, then click **Glass T
 
 If the dashboard says it can't submit, click **Why can't I submit?** at the top. It lists the boxes that are empty.
 
-**Current version:** 1.1.4, zip `store/glass-tab-1.1.4.zip`.
-**Since the last listing update:** 1.1.4 adds Outlook calendars (outlook.com and work or school
-Outlook) to the calendar widget, and technical details with feedback (versions and which settings
-are on, nothing personal; can be unticked). After three days of use, a card asks what people would
-like Glass Tab to do next, with a box to send an idea (Not now asks again in two weeks). Fixes: notes and tasks typed just before closing a tab
-are no longer lost; settings keep syncing when notes are too long for Chrome sync; two open tabs no
-longer undo each other's changes; dates and phone numbers in the search bar are searched instead of
-calculated; pinned sites like `localhost:3000` work; the lava lamp no longer goes blank with many
-tabs open; widgets refresh after midnight and after the tab sits for a while; an open search bar
-no longer lingers after an update.
-**Description:** paste the whole block again (the widgets line now says Google, iCloud or Outlook).
-**Privacy:** paste the **Host permission justification** box again (it adds the two Outlook
-addresses). They're optional, so there's no new install warning. Push `docs/privacy.html` before
-submitting (calendar row and feedback row changed).
+**Current version:** 1.1.5, zip `store/glass-tab-1.1.5.zip`.
+**Since the last listing update:** 1.1.5 adds three wallpapers for light and dark mode: Bokeh
+(soft out-of-focus lights at three depths), Contours (a drifting topographic map) and Orbit (moons
+circling a glow behind the clock). Each takes your own colors like the others, and the What's new
+card opens the wallpaper picker. Calendar sign-in for Google Calendar and Outlook is in the code
+but stays hidden in the store copy until Google and Microsoft approve the app (see `SYNC_TESTING`).
+**Description:** paste the whole block again (the wallpapers line names the new ones).
+**Privacy:** paste the **identity justification** and **Host permission justification** boxes
+again (they mention calendar sign-in). No new permissions and no new install warning. Push
+`docs/privacy.html` before submitting (calendar sign-in row).
 **Screenshots:** the five in `store/` were taken for 1.0.7 and are already uploaded; nothing to change.
 
 ---
@@ -64,7 +60,7 @@ A clock like your lock screen
 • A greeting and a daily quote, both optional
 
 Wallpapers that move
-• Curated wallpapers for light and dark mode: a lava lamp, drifting dunes, silk ribbons, northern lights, layered waves and soft glows, and you can change their colors
+• Curated wallpapers for light and dark mode: a lava lamp, drifting dunes, silk ribbons, northern lights, bokeh lights, a topographic map, moons in orbit, layered waves and soft glows, and you can change their colors
 • Or use a photo of your own. It stays on your computer
 • Gentle motion at 15, 30, 60 or 120 fps at the speed you like, or keep it still
 • Follows your system's light or dark mode automatically

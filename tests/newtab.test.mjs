@@ -1,5 +1,5 @@
 // The new tab page: What's new, the glass bar on the new tab, widget edit mode, the tour,
-// Outlook calendars and the technical details sent with feedback.
+// Outlook calendars, the new wallpapers and the technical details sent with feedback.
 import { launch, sleep } from './lib.mjs';
 const c = await launch(undefined, 9333);
 const { check, evalIn, openTab, page } = c;
@@ -16,6 +16,7 @@ try {
   await evalIn(sid, `document.querySelector('#newsTipLook').click()`);
   await sleep(500);
   check('news button closes and is remembered', await evalIn(sid, `document.querySelector('#newsTip').hidden && localStorage.getItem('glassTabNews') === NEWS_ID`));
+  check('news button opens the wallpapers', await evalIn(sid, `!document.querySelector('#panel').hidden && document.querySelector('#panel .group[data-group="wallpaper"]').open`));
   await evalIn(sid, `setPanel(false); 1`);
 
   // The glass bar on the new tab.
@@ -73,6 +74,24 @@ try {
   check('details have versions and widgets', /Glass Tab \d+\.\d+\.\d+ · Chrome \d+/.test(d) && /Widgets: /.test(d), d.split('\n')[0]);
   check('details have nothing personal', !/secret/i.test(d));
   check('details on by default', await evalIn(sid, `document.querySelector('#fbDiag').checked`));
+
+  // The 1.1.5 wallpapers draw in both modes, still and moving, and take the user's own colors.
+  const before = errs().length;
+  const wp = await evalIn(sid, `(() => {
+    const out = [];
+    for (const m of ['dark', 'light']) for (const k of ['bokeh', 'contours', 'orbit']) {
+      S.appearance = m; S[m === 'dark' ? 'wallpaper' : 'wallpaperLight'] = k;
+      S.animated = false; applyLook();
+      const still = getComputedStyle(document.documentElement).getPropertyValue('--wave').startsWith('url("data:image/svg');
+      S.animated = true; applyLook();
+      if (!still || document.querySelectorAll('#waves svg').length !== 3 || document.querySelector('#waves').dataset.scene !== k) out.push(m + ' ' + k);
+    }
+    S.appearance = 'dark'; S.wpColors = { orbit: { base: '#101020', c: ['#ff0000', '#00ff00', '#0000ff'] } }; applyLook();
+    if (!decodeURIComponent(getComputedStyle(document.documentElement).getPropertyValue('--wave')).includes('#00ff00')) out.push('own colors');
+    S.wpColors = {}; applyLook();
+    return out.join(', ');
+  })()`);
+  check('new wallpapers draw', wp === '' && errs().length === before, wp);
 
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);
