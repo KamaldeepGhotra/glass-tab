@@ -1,8 +1,9 @@
 // The new tab page: What's new, the glass bar on the new tab, widget edit mode, the tour,
-// Outlook calendars, the new wallpapers and the technical details sent with feedback.
+// Outlook calendars, the wallpapers (new ones, daily and Weather), world clocks and the
+// technical details sent with feedback.
 import { launch, sleep } from './lib.mjs';
 const c = await launch(undefined, 9333);
-const { check, evalIn, openTab, page } = c;
+const { check, evalIn, openTab, page, until } = c;
 
 try {
   // Returning user: tour done, last news was an older version.
@@ -16,7 +17,8 @@ try {
   await evalIn(sid, `document.querySelector('#newsTipLook').click()`);
   await sleep(500);
   check('news button closes and is remembered', await evalIn(sid, `document.querySelector('#newsTip').hidden && localStorage.getItem('glassTabNews') === NEWS_ID`));
-  check('news button opens the wallpapers', await evalIn(sid, `!document.querySelector('#panel').hidden && document.querySelector('#panel .group[data-group="wallpaper"]').open`));
+  check('news button adds world clocks', await evalIn(sid, `S.layout.some((w) => w.k === 'clocks') && !!document.querySelector('.widget[data-k="clocks"] form')`));
+  await evalIn(sid, `setWidgetOn('clocks', false); update(); renderWidgets(); 1`);
   await evalIn(sid, `setPanel(false); 1`);
 
   // The glass bar on the new tab.
@@ -92,6 +94,117 @@ try {
     return out.join(', ');
   })()`);
   check('new wallpapers draw', wp === '' && errs().length === before, wp);
+
+  // A new wallpaper each day (never the Weather one, which needs a city); picking one turns it off.
+  const auto = await evalIn(sid, `(() => {
+    const out = [], keys = Object.keys(PRESETS).filter((k) => k !== 'sky'), real = Date.now;
+    S.wpAuto = 'daily'; applyLook();
+    if (wallpaperKey('dark') !== keys[(dayNumber() * 5) % keys.length]) out.push('daily');
+    const seen = new Set();
+    for (let d = 0; d < 30; d++) { Date.now = () => real() + d * 864e5; seen.add(wallpaperKey('dark')); }
+    Date.now = real;
+    if (seen.has('sky')) out.push('daily picked Weather');
+    if (seen.size < 10) out.push('daily repeats ' + seen.size);
+    S.wpAuto = 'off'; applyLook();
+    return out.join(', ');
+  })()`);
+  check('new wallpaper each day', auto === '', auto);
+
+  // The Weather wallpaper draws the weather in the Weather city, day or night.
+  const sky = await evalIn(sid, `(() => {
+    const out = [], was = { wx, city: S.city };
+    S.appearance = 'dark'; S.wallpaper = 'sky'; S.animated = true; S.city = '';
+    wxCheckedAt = Infinity; // no real weather while testing
+    wx = { code: 63, day: 1 };
+    if (presetFor('dark').wx !== 'sun') out.push('no city should be sunny');
+    S.city = 'Somewhere';
+    const want = { 0: 'sun', 2: 'partly', 3: 'cloudy', 45: 'fog', 61: 'rain', 81: 'rain', 73: 'snow', 86: 'snow', 95: 'storm' };
+    for (const [code, kind] of Object.entries(want)) { wx = { code: +code, day: 1 }; if (presetFor('dark').wx !== kind) out.push(code + ' ' + presetFor('dark').wx); }
+    wx = { code: 0, day: 0 }; if (presetFor('dark').wx !== 'night') out.push('clear night');
+    // Rain and storms: rain on a window; sun, cloud, fog and snow: the sky. Both drawn on the
+    // graphics card, over a still picture.
+    for (const [code, day, shader] of [[63, 1, 'rain'], [95, 1, 'rain'], [0, 1, 'clouds'], [3, 1, 'clouds'], [3, 0, 'clouds'], [2, 1, 'clouds'], [2, 0, 'clouds'], [45, 1, 'clouds'], [73, 1, 'clouds']]) {
+      wx = { code, day }; applyLook();
+      if (skyShader(presetFor('dark')) !== shader) { out.push('no ' + shader + ' sky ' + code); continue; }
+      if (document.querySelector('#skyCanvas').hidden || document.querySelectorAll('#waves svg').length) out.push('sky canvas ' + code);
+      if (!getComputedStyle(document.documentElement).getPropertyValue('--wave').includes('data:image/jpeg')) out.push('sky still ' + code);
+    }
+    // Night cloud is darker than day cloud.
+    wx = { code: 3, day: 1 }; const dayURL = skyURL(presetFor('dark'));
+    wx = { code: 3, day: 0 }; if (skyURL(presetFor('dark')) === dayURL) out.push('night cloud same as day');
+    if (rainFlash(18.05) !== 1 || rainFlash(18.5) !== 0) out.push('flash timing');
+    // A storm's still picture is darker than rain's.
+    wx = { code: 63, day: 1 }; const rainURL = skyURL(presetFor('dark'));
+    wx = { code: 95, day: 1 }; if (skyURL(presetFor('dark')) === rainURL) out.push('storm same as rain');
+    // Light mode at night: the night sky is dark, so the page turns dark too (light text);
+    // Glass Google keeps the pale light-mode night, since its light mode has dark text.
+    const wl = S.wallpaperLight;
+    S.appearance = 'light'; S.wallpaperLight = 'sky';
+    wx = { code: 0, day: 0 }; applyLook();
+    if (document.documentElement.classList.contains('light') || !isDark(presetFor('light').base)) out.push('light night not dark');
+    if (JSON.parse(localStorage.getItem('glassTabLook')).light !== false) out.push('boot copy not dark');
+    if (isDark(presetOf('light', 'sky', true).base)) out.push('google night dark');
+    wx = { code: 0, day: 1 }; applyLook();
+    if (!document.documentElement.classList.contains('light')) out.push('light day not light');
+    S.appearance = 'dark'; S.wallpaperLight = wl;
+    // A clear night is the one drawn as pictures (the moon and stars).
+    wx = { code: 0, day: 0 }; applyLook();
+    if (!document.querySelector('#skyCanvas').hidden) out.push('sky canvas stays');
+    // Each falling drop has a copy one fall-length back, so the loop restart is seamless:
+    // moved by one loop (down a screen, across by the slant), the copy lands on the drop.
+    for (const kind of ['rain', 'snow']) {
+      wx = { code: kind === 'rain' ? 63 : 73, day: 1 };
+      const parts = skyParts(presetFor('dark'));
+      parts.moves.forEach((m, i) => {
+        if (!m.fall) return;
+        const nums = [...parts.layers[i].matchAll(/(?:x1|cx)="([-\\d.]+)" (?:y1|cy)="([-\\d.]+)"/g)].map((x) => [+x[1], +x[2]]);
+        for (let k = 0; k + 1 < nums.length; k += 2) {
+          const [d, cp] = [nums[k], nums[k + 1]];
+          if (Math.abs(cp[0] - (m.slant || 0) * 1000 - d[0]) > 0.2 || Math.abs(cp[1] + 1000 - d[1]) > 0.2) { out.push(kind + ' copy off ' + d + ' / ' + cp); break; }
+        }
+      });
+    }
+    wx = { code: 95, day: 1 }; applyLook();
+    syncPanel();
+    if (!document.querySelector('.colors-box').hidden) out.push('colors offered');
+    if (!/thunderstorms now/.test(document.querySelector('#wpAutoNote').textContent)) out.push('note ' + document.querySelector('#wpAutoNote').textContent);
+    wx = was.wx; S.city = was.city; S.wallpaper = 'lights'; applyLook(); syncPanel();
+    return out.join(', ');
+  })()`);
+  check('Weather wallpaper follows the weather', sky === '', sky);
+  await evalIn(sid, `S.wpAuto = 'daily'; update(); setPanel(true); document.querySelector('#swatches button[data-key="velvet"]').click(); setPanel(false); 1`);
+  check('picking a wallpaper turns auto off', (await evalIn(sid, `S.wpAuto + ' ' + S.wallpaper`)) === 'off velvet');
+
+  // World clocks: time zone names work offline; times and day offsets come out right.
+  const wc = await evalIn(sid, `(async () => {
+    const out = [];
+    const z = await findZone('Asia/Kathmandu');
+    if (z.tz !== 'Asia/Kathmandu' || z.name !== 'Kathmandu') out.push('zone name ' + JSON.stringify(z));
+    const y = await findZone('new york');
+    if (y.tz !== 'America/New_York') out.push('city part ' + JSON.stringify(y));
+    const at = new Date(Date.UTC(2030, 0, 15, 23, 0));
+    const i = zoneInfo('Asia/Tokyo', at), local = -at.getTimezoneOffset() / 60;
+    if (local < 8 && i.day !== 'Tomorrow') out.push('tokyo day ' + i.day);
+    if (zoneInfo(Intl.DateTimeFormat().resolvedOptions().timeZone).diff !== 'Same time') out.push('same zone');
+    S.clocks = [{ name: 'Tokyo', tz: 'Asia/Tokyo' }, { name: 'Bad', tz: 'Not/AZone' }];
+    if (migrate(JSON.parse(JSON.stringify(S))).clocks.length !== 1) out.push('bad zone kept');
+    S.clocks = [{ name: 'Tokyo', tz: 'Asia/Tokyo' }]; setWidgetOn('clocks', true); renderWidgets();
+    const text = document.querySelector('.widget[data-k="clocks"]')?.innerText || '';
+    if (!/Tokyo/.test(text) || !/[0-9]:[0-9]{2}/.test(text)) out.push('widget ' + text);
+    setWidgetOn('clocks', false); S.clocks = []; renderWidgets();
+    return out.join(', ');
+  })()`);
+  check('world clocks', wc === '', wc);
+  // Typing in World clocks suggests places; picking one adds it without a Save button.
+  await evalIn(sid, `S.clocks = []; setWidgetOn('clocks', true); renderWidgets(); document.querySelector('.widget[data-k="clocks"] button.chip').click();
+    (() => { const i = document.querySelector('#wcList').previousElementSibling; i.value = 'Asia/Tok'; i.dispatchEvent(new Event('input')); return 1; })()`);
+  const offered = await until(sid, `[...document.querySelectorAll('#wcList option')].some((o) => o.value === 'Asia/Tokyo')`, 8000);
+  check('clock city suggestions show while typing', offered);
+  await evalIn(sid, `(() => { const i = document.querySelector('#wcList').previousElementSibling; i.value = 'Asia/Tokyo'; i.dispatchEvent(new Event('input')); return 1; })()`);
+  check('picking a suggestion adds the city', (await evalIn(sid, `JSON.stringify(S.clocks) + '|' + document.querySelector('#wcList').previousElementSibling.value`)) === '[{"name":"Tokyo","tz":"Asia/Tokyo"}]|');
+  await evalIn(sid, `document.querySelector('.widget[data-k="clocks"] .wc-row button').click(); 1`);
+  check('× removes a city at once', (await evalIn(sid, `S.clocks.length`)) === 0);
+  await evalIn(sid, `setWidgetOn('clocks', false); renderWidgets(); 1`);
 
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);

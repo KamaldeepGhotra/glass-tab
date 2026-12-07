@@ -24,16 +24,17 @@ Dashboard: <https://chrome.google.com/webstore/devconsole>, then click **Glass T
 
 If the dashboard says it can't submit, click **Why can't I submit?** at the top. It lists the boxes that are empty.
 
-**Current version:** 1.1.5, zip `store/glass-tab-1.1.5.zip`.
-**Since the last listing update:** 1.1.5 adds three wallpapers for light and dark mode: Bokeh
-(soft out-of-focus lights at three depths), Contours (a drifting topographic map) and Orbit (moons
-circling a glow behind the clock). Each takes your own colors like the others, and the What's new
-card opens the wallpaper picker. Calendar sign-in for Google Calendar and Outlook is in the code
-but stays hidden in the store copy until Google and Microsoft approve the app (see `SYNC_TESTING`).
-**Description:** paste the whole block again (the wallpapers line names the new ones).
+**Current version:** 1.1.6, zip `store/glass-tab-1.1.6.zip`. (1.1.5 was never submitted; 1.1.6 includes it.)
+**Since the last listing update (1.1.4):** a World clocks widget (up to six cities, Small, Medium
+or Large; cities are looked up with Open-Meteo, the same as Weather, to find their time zone).
+A Weather wallpaper that shows the weather in the Weather city: sunshine and drifting clouds, a moon and stars at
+night, clouds, mist, falling snow, and rain running down a window with a misty forest behind (lightning flashes in storms). A setting for a new
+wallpaper each day. Three more new wallpapers for light and dark mode: Bokeh, Contours and Orbit. Calendar sign-in for Google Calendar and Outlook is in the
+code but stays hidden in the store copy until Google and Microsoft approve the app (`SYNC_TESTING`).
+**Description:** paste the whole block again (new wallpapers, the Weather wallpaper, world clocks).
 **Privacy:** paste the **identity justification** and **Host permission justification** boxes
 again (they mention calendar sign-in). No new permissions and no new install warning. Push
-`docs/privacy.html` before submitting (calendar sign-in row).
+`docs/privacy.html` before submitting (calendar sign-in and World clocks rows).
 **Screenshots:** the five in `store/` were taken for 1.0.7 and are already uploaded; nothing to change.
 
 ---
@@ -61,12 +62,13 @@ A clock like your lock screen
 
 Wallpapers that move
 • Curated wallpapers for light and dark mode: a lava lamp, drifting dunes, silk ribbons, northern lights, bokeh lights, a topographic map, moons in orbit, layered waves and soft glows, and you can change their colors
+• A Weather wallpaper that shows the weather outside: sun, rain, snow or storms. Or a new wallpaper each day
 • Or use a photo of your own. It stays on your computer
 • Gentle motion at 15, 30, 60 or 120 fps at the speed you like, or keep it still
 • Follows your system's light or dark mode automatically
 
 Widgets that fit your day
-• Weather with the next 24 hours, a heads-up when rain is coming and place suggestions as you type, Calendar (Google, iCloud or Outlook), To-do, Notes, Countdowns, Focus timer with breaks, Top sites and Recently closed tabs
+• Weather with the next 24 hours, a heads-up when rain is coming and place suggestions as you type, Calendar (Google, iCloud or Outlook), To-do, Notes, Countdowns, Focus timer with breaks, World clocks, Top sites and Recently closed tabs
 • Keep your own sites in Pinned sites, and open calendar events with a click
 • Widgets can sit on glass tiles or right on the wallpaper
 • Pick a size for each one, then press and hold to move them around

@@ -13,7 +13,8 @@ try {
       const photo = localStorage.getItem('glassTabPhotoData');
       if (photo) root.style.setProperty('--photo', `url("${photo}")`);
     }
-    root.className = `${look.cls}${m === 'light' ? ' light' : ''}`;
+    // Light mode can look dark (the Weather wallpaper at night).
+    root.className = `${look.cls}${m === 'light' && look.light !== false ? ' light' : ''}`;
   } else if (light) {
     root.classList.add('light'); // first run: follow the system
   }

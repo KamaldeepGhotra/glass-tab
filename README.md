@@ -20,7 +20,7 @@ Press **⌘⇧K** (Mac) or **Ctrl+Shift+K** (Windows/Linux) on any website, or c
 
 Turn widgets on and pick their size under **Widgets** in settings. To move them, click **Edit layout** or press and hold any widget, drag it, then click **Done**. Edit mode also shows each widget's sizes and a × to remove it.
 
-Widgets: weather, to-do, focus timer, top sites, recent tabs, quote, notes, countdown and calendar. Each offers only the sizes where it shows something different.
+Widgets: weather, to-do, focus timer, top sites, pinned sites, recent tabs, quote, notes, countdown, calendar and world clocks. Each offers only the sizes where it shows something different.
 
 Change the shortcut at `chrome://extensions/shortcuts`. Plain ⌘K is possible there too, but it would override ⌘K search on sites like GitHub, Slack and Notion.
 

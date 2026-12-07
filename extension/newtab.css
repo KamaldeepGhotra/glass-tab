@@ -77,6 +77,8 @@ html { background: var(--base); }
 #waves svg { position: absolute; inset: 0; width: 100%; height: 100%; will-change: transform; mix-blend-mode: var(--layer-blend, normal); transform-origin: 50% 20%; }
 /* Orbit turns around the middle, so its rings must reach past the picture's edges. */
 #waves[data-scene="orbit"] svg { transform-origin: 50% 50%; overflow: visible; }
+/* Weather: rain and snow slide in from above the picture. */
+#waves[data-scene="sky"] svg { overflow: visible; }
 
 /* Blends the page into the toolbar */
 #fade { position: fixed; left: 0; right: 0; top: 0; height: 140px; background: linear-gradient(var(--bar), transparent); z-index: -1; pointer-events: none; }
@@ -255,6 +257,16 @@ main { zoom: var(--ui-scale, 1); height: 100%; display: flex; flex-direction: co
 .cd-form > .linkish { justify-self: start; }
 .cd-list { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .cd-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* World clocks: city and day on the left, the time on the right. */
+.wc-list { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin-top: 6px; align-items: center; font-variant-numeric: tabular-nums; }
+.wc-list b { font-size: 20px; font-weight: 400; }
+.wc-name { display: grid; min-width: 0; }
+.wc-name span, .wc-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wc-name small { opacity: .65; font-size: 12px; }
+.wc-big { font-size: 30px; white-space: nowrap; }
+.wc-rows { display: grid; gap: 2px; }
+.wc-row { gap: 6px; flex-wrap: nowrap; justify-content: space-between; }
+.wc-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Calendar */
 .cal-w { gap: 6px; }
@@ -415,8 +427,8 @@ textarea.fb::placeholder { color: rgba(var(--ink), .5); }
 
 /* Your own photo as the wallpaper, with a light veil so text on it stays readable */
 /* Lava lamp: a small canvas stretched over the window (the wax is soft, so it stays smooth). */
-#lamp { position: absolute; inset: 10vmax; width: calc(100% - 20vmax); height: calc(100% - 20vmax); }
-#lamp[hidden] { display: none; }
+#lamp, #skyCanvas { position: absolute; inset: 10vmax; width: calc(100% - 20vmax); height: calc(100% - 20vmax); }
+#lamp[hidden], #skyCanvas[hidden] { display: none; }
 #photo { position: absolute; inset: 10vmax; display: var(--photo-display, none); background: var(--photo, none) center / cover no-repeat; }
 #photo::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, .22); }
 .light #photo::after { background: rgba(255, 255, 255, .34); }

@@ -22,6 +22,7 @@ const PRESETS = {
   bokeh:    scene('Bokeh', 'bokeh', '#0a0710', ['#ffb347', '#ff5e8a', '#5ec8ff']),
   contours: scene('Contours', 'contours', '#071311', ['#1f9c80', '#52d1ae', '#d2f9e8']),
   orbit:    scene('Orbit', 'orbit', '#05060f', ['#ffb56b', '#8fa8ff', '#e6e9ff']),
+  sky:      scene('Weather', 'sky', '#0b1a33', ['#ffd27a', '#ff9f5a', '#5aa9ff']),
   aurora:   { name: 'Aurora',   base: '#05080d', c: ['#12a4b8', '#6a30d8', '#1db87f'] },
   sunset:   { name: 'Sunset',   base: '#0e0707', c: ['#ff6a3d', '#c4195e', '#ffad42'] },
   neon:     { name: 'Neon',     base: '#07050f', c: ['#ff2e93', '#6200ff', '#00d9ff'] },
@@ -38,6 +39,7 @@ const LIGHT_PRESETS = {
   bokeh:   scene('Bokeh', 'bokeh', '#fbf6f1', ['#ffb27a', '#ff8fb1', '#8cc8ff']),
   contours: scene('Contours', 'contours', '#f4f1e8', ['#6f9c86', '#b08968', '#55728f']),
   orbit:   scene('Orbit', 'orbit', '#f1f3fa', ['#ffb36b', '#7d8fe0', '#a99be8']),
+  sky:     scene('Weather', 'sky', '#dceeff', ['#ffc95e', '#ffe7a8', '#8cc4ff']),
   mist:    { name: 'Mist',    base: '#edf1f9', c: ['#86aaff', '#c39bff', '#73d9e4'] },
   prism:   { name: 'Prism',   base: '#f4f2fb', c: ['#ff8ab5', '#78acff', '#8eeec4'] },
 };
@@ -184,21 +186,126 @@ function orbitParts(base, c) {
   });
   return { bg: base, defs, layers, blend: dark ? 'screen' : 'normal' };
 }
-const SCENES = { silk: silkParts, lights: lightsParts, bokeh: bokehParts, contours: contourParts, orbit: orbitParts };
+// Weather: one wallpaper that shows the weather in the Weather widget's city (p.wx, see
+// wxKind). Sun rays, a moon and stars, clouds, mist, rain, snow or a storm with lightning.
+// Each layer says how it moves (moves): rain and snow fall forever, so their drops are
+// drawn twice, a screen apart, and the layer slides down one screen and starts over.
+function skyParts(p) {
+  const dark = isDark(p.base), c = p.c, kind = p.wx || 'sun';
+  let defs = '<filter id="b4" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>'
+    + '<filter id="b30" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="30"/></filter>'
+    + '<filter id="b60" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="60"/></filter>';
+  const layers = [], moves = [];
+  const add = (svg, move) => { layers.push(svg); moves.push(move); };
+  const R = (i) => rnd(i + 900);
+  // A cloud: a cluster of soft ellipses.
+  const cloud = (cx, cy, w, fill, op, seed) => {
+    let g = '';
+    for (let k = 0; k < 6; k++) {
+      const x = cx + (R(seed + k) - 0.5) * w, y = cy + (R(seed + k + 20) - 0.5) * w * 0.18, r = w * (0.22 + 0.18 * R(seed + k + 40));
+      g += `<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${r.toFixed(0)}" ry="${(r * 0.55).toFixed(0)}" fill="${fill}" opacity="${op}"/>`;
+    }
+    return g;
+  };
+  const clouds = (n, y0, y1, w, fill, op, seed, blur = 'b30') => {
+    let g = '';
+    for (let k = 0; k < n; k++) g += cloud(-300 + 2200 * R(seed + k * 7), y0 + (y1 - y0) * R(seed + k * 7 + 1), w * (0.7 + 0.6 * R(seed + k * 7 + 2)), fill, op, seed + k * 13);
+    return `<g filter="url(#${blur})">${g}</g>`;
+  };
+  // Drops or flakes in one screen-high band, drawn twice so the fall can loop: the copy
+  // sits one fall-length back (up a screen, and across by the slant), so when the layer
+  // jumps back to the start, each copy is exactly where its drop just was.
+  const fall = (n, seed, one, slant = 0) => {
+    let g = '';
+    for (let k = 0; k < n; k++) {
+      const x = -400 + 2400 * R(seed + k * 3), y = 1000 * R(seed + k * 3 + 1);
+      g += one(x, y, R(seed + k * 3 + 2)) + one(x + slant * 1000, y - 1000, R(seed + k * 3 + 2));
+    }
+    return g;
+  };
+  const rain = (heavy) => [[0, 90, 1.2, 0.35, 700], [1, 70, 1.8, 0.5, 950], [2, 40, 2.6, 0.65, 1250]].forEach(([i, n, w, op, speed]) => {
+    add(`<g stroke="${dark ? '#9fb3c8' : '#6f8296'}" stroke-width="${w}" stroke-linecap="round" opacity="${op}">${fall(Math.round(n * (heavy ? 1.5 : 1)), 300 + i * 500, (x, y, r) => {
+      const len = 30 + 40 * r;
+      return `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x - len * 0.14).toFixed(1)}" y2="${(y + len).toFixed(1)}"/>`;
+    }, 0.14)}</g>`, { fall: speed, slant: 0.14 });
+  });
+  const sunGlow = (x, y) => {
+    defs += `<radialGradient id="sg"><stop offset="0" stop-color="${c[0]}" stop-opacity="${dark ? 0.9 : 1}"/><stop offset=".12" stop-color="${c[0]}" stop-opacity="${dark ? 0.55 : 0.75}"/><stop offset=".45" stop-color="${c[1]}" stop-opacity="${dark ? 0.18 : 0.3}"/><stop offset="1" stop-color="${c[1]}" stop-opacity="0"/></radialGradient>`
+      + `<linearGradient id="ray" x1="0" x2="1"><stop offset="0" stop-color="${c[0]}" stop-opacity="${dark ? 0.32 : 0.5}"/><stop offset="1" stop-color="${c[0]}" stop-opacity="0"/></linearGradient>`;
+    let rays = '';
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * 360 + 10 * R(k), w = 3 + 5 * R(k + 30);
+      rays += `<path d="M0 0L1700 ${-w * 9}L1700 ${w * 9}Z" fill="url(#ray)" transform="translate(${x} ${y}) rotate(${a.toFixed(1)})" opacity="${(0.4 + 0.6 * R(k + 60)).toFixed(2)}"/>`;
+    }
+    add(`<circle cx="${x}" cy="${y}" r="900" fill="url(#sg)"/><circle cx="${x}" cy="${y}" r="58" fill="${c[0]}" opacity="${dark ? 0.85 : 0.95}"/>`, { pulse: 9 });
+    add(`<g filter="url(#b4)">${rays}</g>`, { spin: 140, at: [x, y] });
+  };
+  const nightSky = () => {
+    let stars = '';
+    for (let k = 0; k < 220; k++) stars += `<circle cx="${(-300 + 2200 * R(k * 3)).toFixed(0)}" cy="${(-200 + 1400 * R(k * 3 + 1)).toFixed(0)}" r="${(0.6 + 1.8 * R(k * 3 + 2) ** 3).toFixed(1)}" fill="${c[0]}" opacity="${(0.3 + 0.6 * R(k * 3 + 5)).toFixed(2)}"/>`;
+    // A crescent: the moon's disc with a second disc cut out of it (a mask, which works
+    // under the screen blend where a dark shadow wouldn't).
+    defs += `<radialGradient id="mg"><stop offset="0" stop-color="${c[1]}" stop-opacity=".45"/><stop offset="1" stop-color="${c[1]}" stop-opacity="0"/></radialGradient>`
+      + '<mask id="cm"><rect x="1100" y="100" width="320" height="320" fill="#fff"/><circle cx="1290" cy="238" r="58" fill="#000"/></mask>';
+    add(stars, { twinkle: 5 });
+    add(`<circle cx="1260" cy="260" r="260" fill="url(#mg)"/><circle cx="1260" cy="260" r="62" fill="${c[0]}" mask="url(#cm)"/>`, { drift: 1, sec: 120 });
+  };
+  if (kind === 'sun' || kind === 'partly') {
+    sunGlow(1250, 220);
+    if (kind === 'partly') add(clouds(5, 150, 520, 520, dark ? c[2] : '#ffffff', dark ? 0.35 : 0.85, 50), { drift: 6, sec: 90 });
+  } else if (kind === 'night' || kind === 'night-partly') {
+    nightSky();
+    if (kind === 'night-partly') add(clouds(5, 150, 520, 520, c[2], 0.35, 50), { drift: 6, sec: 90 });
+  } else if (kind === 'cloudy') {
+    add(clouds(6, -100, 300, 700, c[2], dark ? 0.8 : 0.9, 10, 'b60'), { drift: 4, sec: 120 });
+    add(clouds(6, 250, 650, 560, c[0], dark ? 0.5 : 0.9, 30), { drift: 7, sec: 90 });
+    add(clouds(5, 600, 1000, 480, c[1], dark ? 0.6 : 0.9, 70), { drift: 10, sec: 70 });
+  } else if (kind === 'fog') {
+    // Uneven wisps of mist (a plain band would look the same however far it slid).
+    [0, 1, 2, 3].forEach((i) => {
+      let g = '';
+      for (let k = 0; k < 7; k++) {
+        const x = -500 + 2600 * R(i * 40 + k), y = 80 + i * 240 + 60 * (R(i * 40 + k + 10) - 0.5);
+        g += `<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${(220 + 380 * R(i * 40 + k + 20)).toFixed(0)}" ry="${(45 + 45 * R(i * 40 + k + 30)).toFixed(0)}" fill="${dark ? c[i % 3] : c[1 + (i % 2)]}" opacity="${((dark ? 0.3 : 0.75) * (0.6 + 0.4 * R(i * 40 + k + 50))).toFixed(2)}"/>`;
+      }
+      add(`<g filter="url(#b30)">${g}</g>`, { drift: 6 + i * 2, sec: 50 + i * 12, bob: 1 });
+    });
+  } else if (kind === 'rain' || kind === 'storm') {
+    add(clouds(7, -150, 250, 700, c[1], dark ? 0.9 : 0.85, 10, 'b60'), { drift: 4, sec: 100 });
+    rain(kind === 'storm');
+    if (kind === 'storm') {
+      const bolt = [[1100, 120]];
+      for (let k = 1; k < 9; k++) bolt.push([bolt[k - 1][0] + (R(k + 200) - 0.55) * 90, 120 + k * 85]);
+      add(`<rect x="-800" y="-900" width="3200" height="2800" fill="#dfe6ff" opacity="${dark ? 0.16 : 0.45}"/>`
+        + `<polyline points="${bolt.map((q) => q.map((v) => v.toFixed(0)).join(',')).join(' ')}" fill="none" stroke="#dfe6ff" stroke-width="5" stroke-linejoin="round" filter="url(#b4)"/>`
+        + `<polyline points="${bolt.map((q) => q.map((v) => v.toFixed(0)).join(',')).join(' ')}" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>`, { flash: 9 });
+    }
+  } else if (kind === 'snow') {
+    add(clouds(6, -150, 220, 700, c[1], dark ? 0.7 : 0.8, 10, 'b60'), { drift: 4, sec: 110 });
+    [[0, 140, 2, 60], [1, 80, 3.5, 95], [2, 35, 6, 140]].forEach(([i, n, r, speed]) => {
+      add(`<g fill="${c[0]}" opacity="${0.55 + i * 0.15}"${i === 2 ? ' filter="url(#b4)"' : ''}>${fall(n, 700 + i * 500, (x, y, q) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r * (0.6 + 0.8 * q)).toFixed(1)}"/>`)}</g>`, { fall: speed, sway: 2 + i });
+    });
+  }
+  return { bg: p.base, defs, layers, moves, blend: dark ? 'screen' : 'normal' };
+}
+const SCENES = { silk: silkParts, lights: lightsParts, bokeh: bokehParts, contours: contourParts, orbit: orbitParts, sky: skyParts };
 function sceneParts(p) {
   if (p.tones) return bandParts(p.tones, p.scene === 'dunes');
+  if (p.scene === 'sky') return skyParts(p);
   return SCENES[p.scene]?.(p.base, p.c) || null; // glow wallpapers (and Lava) are the blurred blobs
 }
 const layered = (p) => !!(p.tones || SCENES[p.scene]);
 // The still picture, as an SVG data URL (also Glass Google's background and the swatch).
 const waveCache = {};
 function waveURL(p) {
-  const key = JSON.stringify([p.tones, p.scene, p.base, p.c]);
+  const key = JSON.stringify([p.tones, p.scene, p.base, p.c, p.wx]);
   if (waveCache[key]) return waveCache[key];
   // Dragging a color picker makes a new picture per step; keep only recent ones.
   const keys = Object.keys(waveCache);
   if (keys.length > 12) delete waveCache[keys[0]];
-  const { bg, defs, layers, wrap, blend } = sceneParts(p);
+  const { bg, defs, wrap, blend, moves, layers: all } = sceneParts(p);
+  // A lightning flash only shows while moving.
+  const layers = all.filter((_, i) => !moves?.[i]?.flash);
   const inner = `<rect x="-800" y="-900" width="3200" height="2800" fill="${bg}"/>`
     + (blend ? `<g style="mix-blend-mode:${blend}">${layers.join('')}</g>` : layers.join(''));
   return (waveCache[key] = `url("data:image/svg+xml,${encodeURIComponent(svgOf(defs, inner, wrap))}")`);
@@ -365,16 +472,298 @@ function showLamp(p) {
 }
 addEventListener('resize', () => { if (lampOn) { sizeLamp(); paintLamp(motionClock); } });
 
+// Rain on a window, for the Weather wallpaper when it rains (or storms). Drawn on the
+// graphics card like the lava lamp: you look through wet glass at a blurry countryside at
+// dusk (a gray day in light mode): far hills, a line of trees and a meadow. Droplets land
+// and slowly dry; bigger drops stop and start on their way down, leave a trail of tiny
+// droplets and wipe a clearer streak. Each drop is a little lens: it shows the view behind
+// it sharp and upside down. A storm (heavy) has more drops, running faster, and darker air.
+// Colors: background = the sky, c[0] = far hills, c[1] = trees, c[2] = meadow.
+const RAIN_SHADER = `precision highp float;
+uniform vec2 res; uniform float time, dark, flash, heavy; uniform vec3 top, l1, l2, l3;
+float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+vec2 h2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+// Behind the glass, out of focus by blur. uv: x 0 to width/height, y 0 (bottom) to 1.
+vec3 scene(vec2 uv, float blur) {
+  vec3 horizon = top * mix(1.08, 1.6, dark) + mix(0.04, 0.035, dark);
+  vec3 col = mix(horizon, top, smoothstep(0.3, 1.0, uv.y));
+  float x = uv.x, b = blur * 0.6;
+  // Far hills, paled by the air between.
+  float far = 0.42 + 0.05 * sin(x * 1.7 + 0.6) + 0.025 * sin(x * 4.3 + 2.0) + 0.012 * sin(x * 11.0);
+  col = mix(col, mix(l1, horizon, 0.3), 1.0 - smoothstep(far - b, far + b, uv.y));
+  // A line of trees: pointed tops, taller in places.
+  float tops = 1.0 - 2.0 * abs(fract(x * 13.0 + 0.3 * sin(x * 2.0)) - 0.5);
+  float trees = 0.27 + 0.03 * sin(x * 2.3 + 1.0) + 0.05 * tops * (0.6 + 0.4 * sin(x * 5.1));
+  col = mix(col, l2, 1.0 - smoothstep(trees - b, trees + b, uv.y));
+  // The meadow in front, lighter toward the trees.
+  float field = 0.13 + 0.02 * sin(x * 3.1 + 2.0);
+  col = mix(col, mix(l3, l3 * 0.75, 1.0 - uv.y / field), 1.0 - smoothstep(field - b, field + b, uv.y));
+  // Rain in the air: a little haze over everything, more in a storm.
+  return mix(col, horizon, mix(0.12, 0.3, heavy));
+}
+// Small droplets on a grid of cells, one per cell: each lands, then shrinks as it dries.
+float drops(vec2 uv, float scale, float seed, out vec2 n, out float r) {
+  vec2 g = uv * scale, id = floor(g), f = fract(g) - 0.5, h = h2(id + seed);
+  float age = fract(time * (0.04 + 0.08 * h.y) + h.x);
+  float size = (0.1 + 0.22 * h.y) * smoothstep(0.0, 0.015, age) * (1.0 - smoothstep(0.55, 1.0, age)) * step(0.45 - 0.2 * heavy, h.x);
+  vec2 d = f - (h2(id + seed + 3.7) - 0.5) * 0.5;
+  n = d / max(size, 0.001);
+  r = size / scale;
+  return 1.0 - smoothstep(size * 0.8, size, length(d));
+}
+// Where a running drop's path is at height y in its column.
+float path(float y, float col, float hx, float w) {
+  return (col + 0.5) * w + (hx - 0.5) * w * 0.35 + 0.012 * sin(y * 17.0 + hx * 6.3) + 0.006 * sin(y * 41.0 + hx * 2.0);
+}
+// One running drop per column: it waits, then slides, then waits again.
+float slide(vec2 uv, float seed, out vec2 n, out float r, out float wipe) {
+  float w = 0.2, col = floor(uv.x / w), hx = h1(col + seed * 13.7);
+  float p = time * (0.18 + 0.25 * hx) * (1.0 + 0.9 * heavy) + hx * 9.0;
+  float s = floor(p) + smoothstep(0.55, 1.0, fract(p));
+  float y = 1.35 - mod(s * (0.05 + 0.05 * h1(col + seed + 2.0)) + hx, 1.8);
+  r = 0.028 + 0.016 * hx;
+  vec2 d = (uv - vec2(path(y, col, hx, w), y)) / r;
+  d.y *= d.y > 0.0 ? 0.72 : 1.05; // rounder at the bottom, narrower on top
+  float m = 1.0 - smoothstep(0.8, 1.0, length(d));
+  n = d;
+  // The trail: a clearer streak and tiny droplets left behind, fading with distance.
+  float above = uv.y - y, L = 0.32;
+  float fade = step(0.0, above) * (1.0 - smoothstep(0.0, L, above));
+  wipe = fade * (1.0 - smoothstep(0.0, r * 0.9, abs(uv.x - path(uv.y, col, hx, w))));
+  float ty = uv.y * 55.0, tid = floor(ty);
+  float th = h1(tid + col * 7.0 + seed);
+  float tr = r * 0.32 * fade * step(0.35, th) * (0.6 + 0.4 * th);
+  vec2 td = vec2(uv.x - path((tid + 0.5) / 55.0, col, hx, w) - (th - 0.5) * r * 0.6, (fract(ty) - 0.5) / 55.0);
+  float tm = 1.0 - smoothstep(tr * 0.75, tr, length(td));
+  if (tm > m) { m = tm; n = td / max(tr, 0.0001); r = tr; }
+  return m;
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy / res.y;
+  vec2 n1, n2, n3, n4, n5; float r1, r2, r3, r4, r5, w1, w2, w3;
+  float m3 = slide(uv, 1.0, n3, r3, w1);
+  float m4 = slide(uv + vec2(0.1, 0.0), 5.0, n4, r4, w2);
+  // A storm adds a third set of running drops.
+  float m5 = slide(uv + vec2(0.05, 0.0), 9.0, n5, r5, w3) * heavy;
+  if (m5 > m4) { m4 = m5; n4 = n5; r4 = r5; }
+  float wipe = max(max(w1, w2), w3 * heavy);
+  // Running drops sweep the small droplets off the glass.
+  float m1 = drops(uv, 36.0, 1.0, n1, r1) * (1.0 - wipe);
+  float m2 = drops(uv, 15.0, 7.0, n2, r2) * (1.0 - wipe);
+  float m = m1; vec2 n = n1; float r = r1;
+  if (m2 > m) { m = m2; n = n2; r = r2; }
+  if (m3 > m) { m = m3; n = n3; r = r3; }
+  if (m4 > m) { m = m4; n = n4; r = r4; }
+  // Misty glass (a fine haze of condensation), clearer where drops ran.
+  vec3 back = scene(uv, mix(0.07, 0.02, wipe)), col = back;
+  col = mix(col, mix(top + 0.12, vec3(1.0), 1.0 - dark), mix(0.1, 0.22, 1.0 - dark) * (1.0 - wipe));
+  // Through a drop: the view behind, flipped and sharp, darker at the rim, with a shine.
+  // Drops gather light, so they're a little brighter than the glass around them.
+  vec3 dc = scene(uv - n * r * 3.0, 0.012) * mix(1.0, 1.2, dark) + mix(0.06, 0.07, dark);
+  float e = length(n);
+  dc *= 1.0 - 0.25 * smoothstep(0.55, 1.0, e);
+  // The bottom of each drop's rim catches the light from below.
+  dc += back * smoothstep(0.6, 0.95, e) * smoothstep(0.0, -0.7, n.y) * mix(0.25, 0.9, dark);
+  dc += (1.0 - smoothstep(0.0, 0.32, length(n - vec2(-0.32, 0.38)))) * mix(0.35, 0.28, dark);
+  col = mix(col, dc, m);
+  col += flash * vec3(0.55, 0.6, 0.75) * (0.55 + 0.45 * uv.y);
+  float noise = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  gl_FragColor = vec4(col + noise, 1.0);
+}`;
+// The sky, for the Weather wallpaper when it's sunny, cloudy, partly cloudy, foggy or
+// snowing. Drawn on the graphics card from layered noise: a high deck of cloud drifting
+// slowly and lower clouds moving faster, hazier toward the horizon at the bottom, lit from
+// above with darker undersides. A clear day is the same sky with only a few wisps and the
+// sun; snow falls in three depths, the nearest out of focus. At night it all darkens, the
+// moon lights the clouds from above and stars show in the gaps.
+// Colors: background = the sky, c[0] = lit cloud, c[1] = cloud underside, c[2] = the glow
+// (the sun or moon behind thin cloud).
+const CLOUD_SHADER = `precision highp float;
+uniform vec2 res; uniform float time, dark, cover, fog, night, sun, snow; uniform vec3 top, l1, l2, l3;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0, a = 0.5;
+  mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
+  for (int i = 0; i < 5; i++) { v += a * noise(p); p = m * p; a *= 0.5; }
+  return v;
+}
+// One deck of cloud at this spot: how thick (x) and how lit from above (y).
+vec2 deck(vec2 uv, float scale, float speed, float seed, float amount) {
+  // Clouds are a little wider than they are tall.
+  vec2 p = vec2(uv.x, uv.y * 1.25) * scale;
+  p.x += time * speed;
+  vec2 q = p + seed;
+  // Billows: push each spot by a slowly changing amount in both directions.
+  vec2 warp = vec2(fbm(q * 0.7 + vec2(time * speed * 0.4, 0.0)), fbm(q * 0.7 + vec2(5.2, 1.3 - time * speed * 0.3))) - 0.5;
+  float f = fbm(q + warp * 0.5);
+  float below = fbm(q + warp * 0.5 + vec2(0.0, 0.15));
+  float d = smoothstep(1.0 - amount - 0.12, 1.0 - amount + 0.28, f);
+  return vec2(d, clamp(0.5 + (f - below) * 4.0, 0.0, 1.0));
+}
+// Falling snowflakes, at most one per cell of a grid that slides down; each sways a little.
+// soft: how out of focus (the nearest flakes); some: the share of cells with a flake.
+float flakes(vec2 uv, float scale, float speed, float seed, float soft, float some) {
+  vec2 p = uv * scale;
+  p.y += time * speed * scale;
+  vec2 id = floor(p), f = fract(p) - 0.5;
+  float hx = hash(id + seed), hy = hash(id + seed + 3.1);
+  vec2 c = (vec2(hx, hy) - 0.5) * 0.5 + vec2(0.18 * sin(time * (0.6 + hy) + hx * 6.28), 0.0);
+  float r = 0.07 + 0.1 * hy;
+  return (1.0 - smoothstep(r * (1.0 - soft), r * (1.0 + soft), length(f - c))) * step(1.0 - some, fract(hx * 7.0));
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy / res.y;
+  float v = uv.y;
+  // The sky behind: lighter toward the horizon.
+  vec3 horizon = mix(top, l1, 0.35);
+  vec3 col = mix(horizon, top, smoothstep(0.0, 0.85, v));
+  // The sun (or moon) glowing through, up and to the right: a wide soft bloom and a
+  // bright core; on a clear day or a clear patch, the disc itself.
+  vec2 sp = vec2(res.x / res.y * 0.8, 0.84);
+  float dist = length(uv - sp);
+  float g = exp(-dist * 7.0) * 0.6 + exp(-dist * 2.2) * 0.3 * step(0.99, sun);
+  col = 1.0 - (1.0 - col) * (1.0 - clamp(l3 * g * sun, 0.0, 1.0)); // added like light, without washing out
+  col = mix(col, mix(l3, vec3(1.0), 0.5), (1.0 - smoothstep(0.045, 0.065, dist)) * step(0.99, sun));
+  vec2 hi = deck(uv, 1.1, 0.012, 0.0, cover);
+  vec2 lo = deck(uv + vec2(7.3, 0.0), 1.8, 0.03, 4.0, cover * 0.85);
+  // Fog and snow flatten the clouds into one soft gray.
+  float even = max(fog * 0.6, snow * 0.4);
+  vec3 c1 = mix(l2, l1, mix(hi.y, 0.5, even));
+  col = mix(col, c1 + l3 * g * sun * 0.5, hi.x * 0.97);
+  vec3 c2 = mix(l2 * 0.85, l1 * 0.9, mix(lo.y, 0.5, even));
+  col = mix(col, c2, lo.x * 0.9 * (1.0 - fog * 0.5));
+  // Haze toward the horizon; fog fills everything, lighter, with wisps drifting through it.
+  float wisp = smoothstep(0.3, 0.7, fbm(vec2(uv.x * 0.9 + time * 0.05, v * 3.5 - time * 0.01)));
+  float haze = mix(0.5 * (1.0 - smoothstep(0.0, 0.35, v)), 0.45 + 0.45 * wisp - 0.1 * v, fog);
+  col = mix(col, horizon * mix(1.04, 1.12, fog), haze) * (1.0 + fog * (wisp - 0.5) * 0.25);
+  // Night: darker, the clouds' tops lit by the moon.
+  col = mix(col, col * 0.6 + l3 * 0.1 * hi.x * hi.y, night);
+  // Stars, in the gaps between clouds on a partly cloudy night.
+  vec2 sg = floor(gl_FragCoord.xy / 2.0);
+  float star = step(0.997, hash(sg)) * (0.35 + 0.65 * hash(sg + 1.7)) * night * step(0.99, sun);
+  col += star * (1.0 - hi.x) * (1.0 - lo.x) * smoothstep(0.1, 0.4, v) * smoothstep(0.08, 0.13, dist);
+  // Snow: far flakes small and sharp, near ones big and out of focus.
+  vec3 fc = mix(vec3(1.0), l1, 0.1) * mix(1.0, 0.85, night);
+  col = mix(col, fc, snow * 0.6 * flakes(uv, 26.0, 0.05, 1.0, 0.2, 0.45));
+  col = mix(col, fc, snow * 0.8 * flakes(uv, 12.0, 0.09, 5.0, 0.3, 0.3));
+  col = mix(col, fc, snow * 0.55 * flakes(uv, 4.5, 0.16, 9.0, 0.9, 0.25));
+  float n = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  gl_FragColor = vec4(col + n, 1.0);
+}`;
+const SKY_SHADERS = { rain: RAIN_SHADER, clouds: CLOUD_SHADER };
+// Which graphics-card sky a weather gets, if any (the others are drawn as SVG layers).
+const SKY_GL = { rain: 'rain', storm: 'rain', sun: 'clouds', cloudy: 'clouds', partly: 'clouds', 'night-partly': 'clouds', fog: 'clouds', snow: 'clouds' };
+function skyGL(cv, shader, keep = false) {
+  const gl = cv.getContext('webgl', { antialias: false, preserveDrawingBuffer: keep });
+  if (!gl) return null;
+  const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }'));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, SKY_SHADERS[shader]));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const u = (n) => gl.getUniformLocation(prog, n);
+  return (p, t) => {
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.uniform2f(u('res'), cv.width, cv.height);
+    gl.uniform1f(u('time'), t);
+    gl.uniform1f(u('flash'), p.wx === 'storm' ? rainFlash(t) : 0);
+    gl.uniform1f(u('heavy'), p.wx === 'storm' ? 1 : 0);
+    gl.uniform1f(u('snow'), p.wx === 'snow' ? 1 : 0);
+    gl.uniform1f(u('cover'), { sun: 0.45, partly: 0.6, 'night-partly': 0.6, cloudy: 0.92, fog: 0.85, snow: 0.95 }[p.wx] ?? 0.9);
+    gl.uniform1f(u('fog'), p.wx === 'fog' ? 1 : 0);
+    gl.uniform1f(u('night'), p.night ? 1 : 0);
+    gl.uniform1f(u('sun'), ['sun', 'partly', 'night-partly'].includes(p.wx) ? 1 : p.wx === 'cloudy' && !p.night ? 0.25 : 0);
+    [['top', p.base], ['l1', p.c[0]], ['l2', p.c[1]], ['l3', p.c[2]]].forEach(([n, hex]) => gl.uniform3fv(u(n), hexToRgb(hex).map((v) => v / 255)));
+    gl.uniform1f(u('dark'), isDark(p.base) ? 1 : 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  };
+}
+// A storm's lightning: a double flicker every nine seconds.
+function rainFlash(t) {
+  const s = t % 9;
+  return s < 0.08 ? 1 : s > 0.2 && s < 0.32 ? 0.7 : 0;
+}
+// Whether this computer can draw each sky (checked once). Without it, the SVG version shows.
+const skyOK = {};
+function skySupported(shader) {
+  if (skyOK[shader] === undefined) {
+    const cv = document.createElement('canvas');
+    skyOK[shader] = !!skyGL(cv, shader);
+    cv.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  return skyOK[shader];
+}
+const skyShader = (p) => (p.scene === 'sky' && SKY_GL[p.wx] && skySupported(SKY_GL[p.wx]) ? SKY_GL[p.wx] : null);
+let skyOn = null, skyDraws = null; // the preset shown on the canvas; its draw function per shader
+// The canvas matches the screen's pixels up to about 4 million (the sky is soft anyway).
+function sizeSky() {
+  const cv = $('#skyCanvas');
+  if (!skyDraws) { skyDraws = {}; cv.addEventListener('webglcontextlost', skyLost, { once: true }); }
+  const k = Math.min(devicePixelRatio || 1, Math.sqrt(4e6 / (innerWidth * innerHeight)));
+  const w = Math.round(innerWidth * k), h = Math.round(innerHeight * k);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+}
+const skyDraw = (shader) => (shader in skyDraws ? skyDraws[shader] : (skyDraws[shader] = skyGL($('#skyCanvas'), shader)));
+// Too many graphics contexts (many new tabs): start again on a fresh canvas; failing that,
+// the still picture underneath stays.
+function skyLost() {
+  const old = $('#skyCanvas');
+  old.replaceWith(old.cloneNode(false));
+  skyDraws = null;
+  if (skyOn) showSky(skyOn);
+}
+function paintSky(t) {
+  sizeSky();
+  skyDraw(skyShader(skyOn))?.(skyOn, t);
+}
+// A still picture, for the swatch, the moment before the canvas draws, and Glass Google.
+const skyCache = {};
+function skyURL(p) {
+  const key = JSON.stringify([p.base, p.c, p.wx, p.night]);
+  if (skyCache[key]) return skyCache[key];
+  const cv = document.createElement('canvas');
+  cv.width = 1280; cv.height = 800;
+  const draw = skyGL(cv, skyShader(p), true);
+  if (!draw) return 'none';
+  draw(p, 37); // a moment between lightning flashes
+  const url = `url("${cv.toDataURL('image/jpeg', 0.9)}")`;
+  cv.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();
+  return (skyCache[key] = url);
+}
+function showSky(p) {
+  skyOn = skyShader(p) ? p : null;
+  if (skyOn) sizeSky();
+  const draw = skyOn && skyDraw(skyShader(skyOn));
+  $('#skyCanvas').hidden = !draw;
+  if (draw) draw(skyOn, motionClock);
+}
+addEventListener('resize', () => { if (skyOn) paintSky(motionClock); });
+
 // Moving: each layer is its own picture that stepMotion slides at its own pace.
-let waveKey = '', sceneKind = '', lava = false;
+let waveKey = '', sceneKind = '', lava = false, sceneMoves = [];
 function drawWaves(p) {
-  const key = p ? JSON.stringify([p.tones, p.scene, p.base, p.c]) : '';
+  const key = p ? JSON.stringify([p.tones, p.scene, p.base, p.c, p.wx]) : '';
   if (key === waveKey) return;
   waveKey = key;
   sceneKind = p ? p.scene || 'waves' : '';
   if (!p) { $('#waves').replaceChildren(); return; }
-  const { bg, defs, layers, wrap, blend } = sceneParts(p);
+  const { bg, defs, layers, wrap, blend, moves } = sceneParts(p);
+  sceneMoves = moves || [];
   $('#waves').innerHTML = layers.map((l) => svgOf(defs, l, wrap)).join('');
+  $('#waves').querySelectorAll('svg').forEach((el, i) => { if (sceneMoves[i]?.flash) el.style.opacity = '0'; });
   $('#waves').style.background = bg;
   $('#waves').style.setProperty('--layer-blend', blend || 'normal');
   $('#waves').dataset.scene = sceneKind;
@@ -432,6 +821,7 @@ const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).
 //   Notes    S to XL, like the to-do list
 //   Countdown S days left · M + the date and hours
 //   Calendar S next event · M next few · L the coming week
+//   World clocks S one city · M two · L up to six
 const SIZE_NAMES = { S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra large' };
 
 // A tidy arrangement for a set of widgets. The grid is four columns and fills row by
@@ -440,7 +830,7 @@ const SIZE_NAMES = { S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra large' };
 // widgets get the Large spots, everything else is Medium. Just enough Larges shrink to
 // Medium for every block (and the last row) to come out full.
 const TIDY_BIG = ['todo', 'calendar', 'notes'];
-const TIDY_ORDER = ['todo', 'weather', 'calendar', 'sites', 'pinned', 'notes', 'focus', 'countdown', 'recent', 'quote'];
+const TIDY_ORDER = ['todo', 'weather', 'calendar', 'sites', 'pinned', 'notes', 'focus', 'clocks', 'countdown', 'recent', 'quote'];
 function tidyLayout(keys) {
   const sorted = TIDY_ORDER.filter((k) => keys.includes(k));
   let big = sorted.filter((k) => TIDY_BIG.includes(k));
@@ -480,6 +870,7 @@ const WIDGETS = {
   notes:   { name: 'Notes',       sizes: ['S', 'M', 'L', 'XL'], def: 'M' },
   countdown: { name: 'Countdown', sizes: ['S', 'M'],            def: 'S' },
   calendar: { name: 'Calendar',   sizes: ['S', 'M', 'L'],       def: 'M' },
+  clocks:  { name: 'World clocks', sizes: ['S', 'M', 'L'],      def: 'M' },
 };
 
 const QUOTES = [
@@ -523,6 +914,8 @@ const DEFAULTS = {
   city: '', units: 'c', useLocation: false, coords: null, coordsName: '',
   todos: [], focusMinutes: 30, notes: '', countdowns: [], // [{ title, date: 'yyyy-mm-dd', yearly }]
   wpColors: {}, // wallpaper key -> { from, to } for waves, { base, c: [3] } for glows (see wpColorKey)
+  wpAuto: 'off', // 'off' | 'daily': a different wallpaper each day (see autoWallpaper)
+  clocks: [], // World clocks: [{ name, tz }]
   clockCustom: { dark: [], light: [] }, // clock colors the user added, per mode, as '#rrggbb'
   pins: [], // sites the user added to Pinned sites: [{ url, title }]
   glassGoogle: false, // turned on on any computer; Chrome's permission for it is per computer
@@ -531,6 +924,8 @@ const DEFAULTS = {
   defaults107: true, pinnedWidget: true,
 };
 const COUNTDOWN_MAX = 5;
+const CLOCKS_MAX = 6, WP_AUTO = ['off', 'daily'];
+const validZone = (tz) => { try { return typeof tz === 'string' && !!new Intl.DateTimeFormat('en', { timeZone: tz }); } catch { return false; } };
 // Where "Share an idea" and the page after uninstalling go. Keep in step with background.js.
 const FEEDBACK_URL = 'https://github.com/KamaldeepGhotra/glass-tab/issues/new';
 // Feedback typed in Customize is emailed by Web3Forms. The key only lets people send
@@ -577,6 +972,10 @@ function migrate(raw) {
   merged.countdowns = (Array.isArray(merged.countdowns) ? merged.countdowns : [])
     .filter((c) => /^\d{4}-\d{2}-\d{2}$/.test(c?.date)).slice(0, COUNTDOWN_MAX)
     .map((c) => ({ title: String(c.title || '').slice(0, 40), date: c.date, yearly: !!c.yearly }));
+  merged.clocks = (Array.isArray(merged.clocks) ? merged.clocks : [])
+    .filter((c) => validZone(c?.tz)).slice(0, CLOCKS_MAX)
+    .map((c) => ({ name: String(c.name || '').slice(0, 40), tz: c.tz }));
+  if (!WP_AUTO.includes(merged.wpAuto)) merged.wpAuto = 'off';
   const hexes = (a) => (Array.isArray(a) ? a.filter((x) => HEX.test(x)).slice(0, MAX_CLOCK_CUSTOM) : []);
   merged.clockCustom = { dark: hexes(merged.clockCustom?.dark), light: hexes(merged.clockCustom?.light) };
   merged.speed = Math.min(3, Math.max(0.25, Number(merged.speed) || 1));
@@ -737,7 +1136,7 @@ function matchRgb(m) {
   const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const vivid = p.c.map(rgbOf).sort((a, b) => (Math.max(...b) - Math.min(...b)) - (Math.max(...a) - Math.min(...a)))[0];
   // Start at a gentle mix, then go further only if the color is still hard to read.
-  const light = m === 'light', to = light ? [29, 29, 31] : [255, 255, 255];
+  const light = lookMode(m) === 'light', to = light ? [29, 29, 31] : [255, 255, 255];
   const lum = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
   let mix = vivid;
   for (let amount = light ? 0.45 : 0.5; amount <= 0.9; amount += 0.05) {
@@ -748,14 +1147,69 @@ function matchRgb(m) {
 }
 // The clock color for a mode: a preset, one the user added, or matched to the wallpaper.
 function clockRgb(m) {
-  const set = modeSet(m), key = S[set.colorKey];
+  const set = modeSet(lookMode(m)), key = S[set.colorKey];
   if (key === 'match') return matchRgb(m);
   if (HEX.test(key)) return hexRgb(key);
   return (set.colors[key] || Object.values(set.colors)[0]).rgb;
 }
+// The wallpaper can change by itself: a different one each day (the same on every
+// computer, since it comes from the date), or one that suits the weather in the Weather
+// widget's city. Picking a wallpaper turns this off. Returns null to use the saved pick.
+const dayNumber = (t = Date.now()) => Math.floor((t - new Date(t).getTimezoneOffset() * 60e3) / 864e5);
+function autoWallpaper(m) {
+  // The Weather wallpaper needs a city, so it isn't one of the daily picks.
+  const keys = Object.keys(modeSet(m).presets).filter((k) => k !== 'sky');
+  return S.wpAuto === 'daily' ? keys[(dayNumber() * 5) % keys.length] : null;
+}
+// The weather where the Weather widget is set, for the Weather wallpaper: { code, day }.
+// Kept in localStorage so a new tab draws the right sky straight away.
+let wx = null;
+try { wx = JSON.parse(localStorage.getItem('glassTabWx')); if (typeof wx?.code !== 'number') wx = null; } catch {}
+// Open-Meteo's weather code to what the Weather wallpaper draws.
+function wxKind(w = wx) {
+  if (!w || !(S.city || S.useLocation)) return 'sun';
+  const c = w.code, night = w.day === 0;
+  if (c <= 1) return night ? 'night' : 'sun';
+  if (c === 2) return night ? 'night-partly' : 'partly';
+  if (c === 3) return 'cloudy';
+  if (c <= 48) return 'fog';
+  if (c <= 67 || (c >= 80 && c <= 82)) return 'rain';
+  if (c <= 86) return 'snow';
+  return 'storm';
+}
+// The graphics-card clouds' colors (see CLOUD_SHADER): sky, lit cloud, underside, glow.
+const CLOUD_COLORS = {
+  dark: {
+    cloudy: ['#1a2029', '#727c8a', '#20262f', '#c9d4e8'], fog: ['#3a424c', '#6f7782', '#4a525c', '#c8ccd2'],
+    partly: ['#14315c', '#c9d3e2', '#4f5d73', '#ffd38a'], 'night-partly': ['#0a1024', '#5a6580', '#1c2336', '#dfe5ff'],
+    sun: ['#123a70', '#d7e2f0', '#6d82a3', '#ffd89a'], snow: ['#1e2633', '#5f6a7b', '#2e3745', '#c9d4e8'],
+  },
+  light: {
+    cloudy: ['#8e99a7', '#eef1f5', '#6a7483', '#f2e6d4'], fog: ['#d3d8de', '#eef0f3', '#bcc3cb', '#f1eee8'],
+    partly: ['#6fa8e6', '#ffffff', '#a4b3c7', '#fff1c4'], 'night-partly': ['#aeb6d4', '#e6e9f4', '#8c95b6', '#ffffff'],
+    sun: ['#5f9fe6', '#ffffff', '#b4c4d8', '#fff0c0'], snow: ['#a3afbf', '#d9dfe7', '#8d99aa', '#ffffff'],
+  },
+};
+// Colors for each kind of weather, per mode: background, then three (see skyParts).
+const SKY_COLORS = {
+  dark: {
+    sun: ['#0b1a33', '#ffd27a', '#ff9f5a', '#5aa9ff'], night: ['#050914', '#e8ecff', '#7f8cff', '#2b3a7a'],
+    cloudy: ['#151a22', '#5a6576', '#3c4656', '#7b879a'], fog: ['#14181d', '#8f9aa8', '#5f6a78', '#b7c0cc'],
+    rain: ['#16222f', '#2c3f4a', '#0e1b18', '#1c2b21'], snow: ['#101826', '#ffffff', '#3d5277', '#a9c6ff'],
+    storm: ['#0c1018', '#1b232d', '#080d0d', '#111914'],
+  },
+  light: {
+    sun: ['#d6ebff', '#ffc95e', '#ffe7a8', '#8cc4ff'], night: ['#e3e7f7', '#6b74c9', '#a9b1ea', '#c9cff5'],
+    cloudy: ['#e2e7ee', '#ffffff', '#c9d1dc', '#aab5c4'], fog: ['#eceff2', '#ffffff', '#d9dde2', '#c5ccd4'],
+    rain: ['#bcc6d0', '#94a3aa', '#5f7462', '#879a78'], snow: ['#e9eff8', '#9fb5d6', '#cbd8ec', '#7f98c0'],
+    storm: ['#808a99', '#66717c', '#3c4a44', '#55634f'],
+  },
+};
 // The saved wallpaper key for a mode (the first one if the saved key is unknown).
 function wallpaperKey(m) {
   const set = modeSet(m);
+  const auto = autoWallpaper(m);
+  if (auto) return auto;
   // "photo" synced from another computer, where the photo isn't: use the default.
   if (S[set.wpKey] === 'photo') return photo ? 'photo' : DEFAULTS[set.wpKey];
   return set.presets[S[set.wpKey]] ? S[set.wpKey] : Object.keys(set.presets)[0];
@@ -770,9 +1224,19 @@ function ramp(from, to, n) {
 // separate colors per mode, so light mode's are saved as "light:dunes".
 const wpColorKey = (m, key) => (m === 'light' && PRESETS[key] ? `light:${key}` : key);
 // A wallpaper with the user's own colors, if they changed them in Customize.
-function presetOf(m, key) {
+// keepLight: the Weather wallpaper's pale light-mode night, for Glass Google (whose light
+// mode has dark text) instead of the real night the new tab shows (see lookMode).
+function presetOf(m, key, keepLight = false) {
   if (key === 'photo' && photo) return { name: 'Your photo', base: photo.base, c: photo.c, photo: true };
   const p = modeSet(m).presets[key], o = S.wpColors?.[wpColorKey(m, key)];
+  if (p.scene === 'sky') {
+    const kind = wxKind(), pal = { partly: 'sun', 'night-partly': 'night' }[kind] || kind;
+    const clouds = SKY_GL[kind] === 'clouds' && skySupported('clouds');
+    const night = wx?.day === 0 && kind !== 'sun'; // no city: always the sunny day
+    const pm = m === 'light' && !(night && !keepLight) ? 'light' : 'dark';
+    const [base, ...c] = (clouds ? CLOUD_COLORS : SKY_COLORS)[pm][clouds ? kind : pal];
+    return { ...p, wx: kind, night, base, c };
+  }
   if (!o) return p;
   if (p.tones && o.from && o.to) return { ...waves(p.name, ramp(o.from, o.to, p.tones.length)), scene: p.scene };
   if (!p.tones && o.base && o.c?.length === 3) return { ...p, base: o.base, c: o.c };
@@ -780,6 +1244,12 @@ function presetOf(m, key) {
 }
 function presetFor(m) {
   return presetOf(m, wallpaperKey(m));
+}
+// The mode the page looks like: light mode turns dark at night with the Weather wallpaper,
+// so the clock and text are light on the night sky.
+function lookMode(m) {
+  const p = presetFor(m);
+  return m === 'light' && p.scene === 'sky' && p.night ? 'dark' : m;
 }
 // The top of the page fades into Chrome's toolbar. Without a theme that's Chrome's
 // own charcoal or pale gray (switching with the system); with one of the Glass Tab
@@ -792,35 +1262,38 @@ function varsFor(m) {
   const weight = S.clockStyle !== 'solid' && f.weight < 400 ? 400 : f.weight;
   return {
     '--base': p.base, '--c1': p.c[0], '--c2': p.c[1], '--c3': p.c[2], '--bar': (TOP_BAR[S.topBar] || TOP_BAR.chrome)[m],
-    '--wave': layered(p) ? waveURL(p) : p.scene === 'lamp' ? lampURL(p) : 'none', '--blob-display': layered(p) || p.photo || p.scene === 'lamp' ? 'none' : 'block', '--photo-display': p.photo ? 'block' : 'none',
+    '--wave': skyShader(p) ? skyURL(p) : layered(p) ? waveURL(p) : p.scene === 'lamp' ? lampURL(p) : 'none', '--blob-display': layered(p) || p.photo || p.scene === 'lamp' ? 'none' : 'block', '--photo-display': p.photo ? 'block' : 'none',
     '--blur': `${S.blur}px`, '--tint': String(S.tint / 100),
     '--clock-font': f.stack, '--clock-weight': String(weight), '--clock-size': `${S.clockSize}px`, '--greeting-size': `${S.greetingSize}px`,
     '--clock-rgb': clockRgb(m),
   };
 }
 
+let lookDay = 0;
 function applyLook() {
   const m = mode();
+  lookDay = dayNumber();
   // "animated" means the wallpaper is really moving: off with Reduce motion too, so widgets get liquid glass.
   const base = [moving() && 'animated', S.liquid && 'liquid', S.solidGlass && 'solid', !S.tiles && 'notiles'].filter(Boolean).join(' ');
   const root = document.documentElement;
   for (const [k, v] of Object.entries(varsFor(m))) root.style.setProperty(k, v);
   // The photo is large, so it's set only when it changes.
   if (photoShown !== photoData) { photoShown = photoData; root.style.setProperty('--photo', photoData ? `url("${photoData}")` : 'none'); }
-  root.className = `${base}${m === 'light' ? ' light' : ''}`;
+  root.className = `${base}${lookMode(m) === 'light' ? ' light' : ''}`;
   $('#clock').className = `${S.clockStyle}${(FONTS[S.clockFont] || FONTS.tall).variable ? ' rim' : ''}`;
   const p = presetFor(m);
-  drawWaves(moving() && layered(p) ? p : null);
+  drawWaves(moving() && layered(p) && !skyShader(p) ? p : null);
   lava = p.scene === 'lava';
   showLamp(p);
+  showSky(p);
   updateMotion();
   // boot.js applies this before the next page draws, for whichever mode is active then.
   try {
-    localStorage.setItem('glassTabLook', JSON.stringify({ auto: S.appearance === 'auto', mode: m, cls: base, vars: { dark: varsFor('dark'), light: varsFor('light') } }));
+    localStorage.setItem('glassTabLook', JSON.stringify({ auto: S.appearance === 'auto', mode: m, cls: base, light: lookMode('light') === 'light', vars: { dark: varsFor('dark'), light: varsFor('light') } }));
   } catch {}
   // Shared with the Glass Google content script, which picks the mode Google is in.
-  const pd = presetFor('dark'), pl = presetFor('light');
-  const wave = (p) => (layered(p) ? waveURL(p) : p.scene === 'lamp' ? lampURL(p) : null);
+  const pd = presetFor('dark'), pl = presetOf('light', wallpaperKey('light'), true);
+  const wave = (p) => (skyShader(p) ? skyURL(p) : layered(p) ? waveURL(p) : p.scene === 'lamp' ? lampURL(p) : null);
   const look = { dark: { base: pd.base, c: pd.c, wave: wave(pd) }, light: { base: pl.base, c: pl.c, wave: wave(pl) }, blur: S.blur, tint: S.tint, solid: S.solidGlass, tiles: S.tiles };
   if (hasChrome && JSON.stringify(look) !== lastLook) { lastLook = JSON.stringify(look); chrome.storage.local.set({ look }); }
 }
@@ -856,6 +1329,7 @@ function stepMotion(now) {
   lastStep = now;
   const t = motionClock, TAU = 2 * Math.PI;
   if (lampOn) paintLamp(t);
+  if (skyOn) paintSky(t);
   // Blobs drift out and back. Lava's wander much further, each on its own loop, so they
   // melt into one another and pull apart.
   blobs.forEach(([el, sec], i) => {
@@ -887,6 +1361,8 @@ function stepMotion(now) {
     } else if (sceneKind === 'contours') {
       // The whole map drifts as one, like looking down from a slow plane.
       el.style.transform = `translate(${2.5 * Math.sin(TAU * t / 60)}vmax, ${1.8 * Math.sin(TAU * t / 75)}vmax) rotate(${1.5 * Math.sin(TAU * t / 90)}deg)`;
+    } else if (sceneKind === 'sky') {
+      skyMotion(el, sceneMoves[i] || {}, t);
     } else if (sceneKind === 'orbit') {
       // Inner rings go round faster, like planets.
       el.style.transform = `rotate(${(360 * t / [90, 160, 280][i]) % 360}deg)`;
@@ -896,6 +1372,29 @@ function stepMotion(now) {
       el.style.transform = `translate(${4.3 * v}vmax, ${2.5 * v}vmax)`;
     }
   });
+}
+// One Weather wallpaper layer. Falling layers move in screen pixels: the picture is scaled
+// to cover the page, so one picture-height (1000) is scale × 1000 pixels.
+function skyMotion(el, m, t) {
+  const TAU = 2 * Math.PI, box = $('#waves'), W = box.clientWidth, H = box.clientHeight, k = Math.max(W / 1600, H / 1000);
+  if (m.fall) {
+    const y = (t * m.fall) % 1000;
+    const sway = m.sway ? m.sway * Math.sin(TAU * t / 7) : 0;
+    el.style.transform = `translate(${(-y * (m.slant || 0)) * k}px, ${y * k}px) translateX(${sway}vmax)`;
+  } else if (m.spin) {
+    el.style.transformOrigin = `${(W - 1600 * k) / 2 + m.at[0] * k}px ${(H - 1000 * k) / 2 + m.at[1] * k}px`;
+    el.style.transform = `rotate(${(360 * t / m.spin) % 360}deg)`;
+  } else if (m.pulse) {
+    el.style.opacity = String(0.85 + 0.15 * Math.sin(TAU * t / m.pulse));
+  } else if (m.twinkle) {
+    el.style.opacity = String(0.8 + 0.2 * Math.sin(TAU * t / m.twinkle));
+  } else if (m.drift) {
+    el.style.transform = `translate(${m.drift * Math.sin(TAU * t / m.sec)}vmax, ${(m.bob || 0) * Math.sin(TAU * t / (m.sec * 0.6))}vmax)`;
+  } else if (m.flash) {
+    // A double flicker every few seconds.
+    const s = t % m.flash;
+    el.style.opacity = s < 0.08 || (s > 0.2 && s < 0.32) ? '1' : '0';
+  }
 }
 function updateMotion() {
   clearTimeout(motionTimer);
@@ -944,6 +1443,9 @@ function updateClock() {
 function tick() {
   updateClock();
   refreshWidgets(false);
+  drawClocks();
+  if (S.wpAuto === 'daily' && dayNumber() !== lookDay) { applyLook(); syncPanel(); }
+  if (skyShown() && !document.hidden && Date.now() - wxCheckedAt > 15 * 60e3) checkWeatherWallpaper();
   setTimeout(tick, 1000 - (Date.now() % 1000));
 }
 
@@ -995,7 +1497,7 @@ async function findCity(text) {
   }
   const r = results[0];
   if (!r) throw new Error('City not found');
-  return { lat: r.latitude, lon: r.longitude, place: r.admin1 && r.admin1 !== r.name ? `${r.name}, ${r.admin1}` : r.name };
+  return { lat: r.latitude, lon: r.longitude, place: r.admin1 && r.admin1 !== r.name ? `${r.name}, ${r.admin1}` : r.name, name: r.name, tz: r.timezone };
 }
 
 // Name for a spot on the map ("London, ON"), from BigDataCloud's free lookup.
@@ -1029,13 +1531,30 @@ async function refreshCoords() {
   } catch {}
 }
 
+// Every weather load also keeps the weather wallpaper up to date.
 async function getWeather() {
+  const data = await loadWeather();
+  if (data.code !== wx?.code || data.isDay !== wx?.day) {
+    wx = { code: data.code, day: data.isDay };
+    try { localStorage.setItem('glassTabWx', JSON.stringify(wx)); } catch {}
+    if (skyShown()) { applyLook(); syncPanel(); }
+  }
+  return data;
+}
+const skyShown = () => S.wallpaper === 'sky' || S.wallpaperLight === 'sky';
+// With the Weather wallpaper picked, the weather is checked even without the Weather widget.
+let wxCheckedAt = 0;
+function checkWeatherWallpaper() {
+  wxCheckedAt = Date.now();
+  if (S.city || S.useLocation) getWeather().catch(() => {});
+}
+async function loadWeather() {
   const here = S.useLocation && S.coords;
   if (here) {
     const cached = await cacheGet('weather');
     if (!cached || Date.now() - cached.at > 30 * 60e3 || !S.coordsName) await refreshCoords();
   }
-  const key = `v4|${here ? `${S.coords.lat.toFixed(2)},${S.coords.lon.toFixed(2)},${S.coordsName}` : S.city}|${S.units}`;
+  const key = `v5|${here ? `${S.coords.lat.toFixed(2)},${S.coords.lon.toFixed(2)},${S.coordsName}` : S.city}|${S.units}`;
   const cached = await cacheGet('weather');
   if (cached && cached.key === key && Date.now() - cached.at < 30 * 60e3) return cached.data;
 
@@ -1049,7 +1568,7 @@ async function getWeather() {
     }
     const unit = S.units === 'f' ? '&temperature_unit=fahrenheit&wind_speed_unit=mph' : '';
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
-      + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code'
+      + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day'
       + '&hourly=temperature_2m,weather_code,precipitation_probability&forecast_hours=25'
       + `&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&timezone=auto&forecast_days=5${unit}`);
     if (!r.ok) throw new Error(`Weather ${r.status}`);
@@ -1064,6 +1583,7 @@ async function getWeather() {
     place,
     temp: c.temperature_2m,
     code: c.weather_code,
+    isDay: c.is_day,
     label: wxLabel(c.weather_code),
     feels: c.apparent_temperature,
     humidity: c.relative_humidity_2m,
@@ -1821,6 +2341,128 @@ function countdownWidget(size) {
   return el;
 }
 
+// ---------- world clocks ----------
+// The time in other cities. Cities are found with the same lookup as Weather, which also
+// gives each one's time zone; a time zone name like "Asia/Tokyo" works offline too.
+const clockViews = new Set();
+let clocksMinute = '';
+function drawClocks() {
+  const m = `${Math.floor(Date.now() / 60e3)}${S.hour24}`; // and at once when 24-hour time is switched
+  if (m === clocksMinute) return;
+  clocksMinute = m;
+  clockViews.forEach((f) => f());
+}
+// Hours ahead of (or behind) this computer, and whether it's already tomorrow there.
+function zoneInfo(tz, now = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
+    .formatToParts(now).map((x) => [x.type, +x.value]));
+  const there = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+  const here = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes());
+  const mins = Math.round((there - here) / 60e3);
+  const days = Math.round((Date.UTC(p.year, p.month - 1, p.day) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+  const off = Math.abs(mins), hm = `${Math.floor(off / 60)}${off % 60 ? `:${String(off % 60).padStart(2, '0')}` : ''}h`;
+  return {
+    time: now.toLocaleTimeString(undefined, { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: !S.hour24 }),
+    day: days > 0 ? 'Tomorrow' : days < 0 ? 'Yesterday' : 'Today',
+    diff: mins === 0 ? 'Same time' : `${mins > 0 ? '+' : '−'}${hm}`,
+  };
+}
+const ZONES = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
+async function findZone(text) {
+  const t = text.trim(), want = t.toLowerCase().replace(/\s+/g, '_');
+  // A time zone name typed in full ("Asia/Tokyo"), even one Chrome lists under an older name.
+  if (t.includes('/') && validZone(t)) return { name: t.split('/').pop().replace(/_/g, ' '), tz: t };
+  const zone = ZONES.find((z) => z.split('/').pop().toLowerCase() === want);
+  if (zone) return { name: zone.split('/').pop().replace(/_/g, ' '), tz: zone };
+  const c = await findCity(t);
+  if (!validZone(c.tz)) throw new Error('No time zone');
+  return { name: c.name, tz: c.tz };
+}
+function clocksWidget(size) {
+  const el = h('div', { class: 'wc-w' });
+  const editBtn = (text) => h('button', { class: text === 'Edit' ? 'linkish' : 'chip', onclick: (e) => { e.stopPropagation(); edit(); } }, text);
+  const draw = () => {
+    if (el.querySelector('form')) return; // never under someone typing
+    if (!S.clocks.length) { refill(el, h('h3', {}, 'World clocks'), editBtn('Add a city')); return; }
+    if (size === 'S') {
+      const c = S.clocks[0], z = zoneInfo(c.tz);
+      refill(el, h('div', { class: 'whead' }, h('h3', {}, c.name), editBtn('Edit')),
+        h('div', { class: 'cd-num wc-big' }, z.time), h('div', { class: 'muted' }, `${z.day} · ${z.diff}`));
+      return;
+    }
+    refill(el, h('div', { class: 'whead' }, h('h3', {}, 'World clocks'), editBtn('Edit')),
+      h('div', { class: 'wc-list' }, ...S.clocks.slice(0, size === 'M' ? 2 : 6).flatMap((c) => {
+        const z = zoneInfo(c.tz);
+        return [h('div', { class: 'wc-name' }, h('span', {}, c.name), h('small', {}, `${z.day} · ${z.diff}`)), h('b', {}, z.time)];
+      })));
+  };
+  // Editing: the cities so far, each with ×, and a box that suggests places as you type.
+  // Picking a suggestion adds it straight away; Enter adds the best match.
+  const edit = () => {
+    const rows = h('div', { class: 'wc-rows' });
+    const note = h('p', { class: 'note', 'aria-live': 'polite' });
+    const list = h('datalist', { id: 'wcList' });
+    const input = h('input', { placeholder: 'Add a city, like Tokyo', maxlength: '60', list: 'wcList', autocomplete: 'off', 'aria-label': 'Add a city' });
+    const picks = new Map(); // suggestion text → { name, tz }
+    let picksFor = ''; // what was typed when the suggestions came
+    const drawRows = () => {
+      rows.replaceChildren(...S.clocks.map((c, i) => h('div', { class: 'row wc-row' }, h('span', {}, c.name),
+        h('button', { type: 'button', class: 'linkish', 'aria-label': `Remove ${c.name}`, onclick: () => { S.clocks = S.clocks.filter((_, j) => j !== i); save(); drawRows(); } }, '×'))));
+      const full = S.clocks.length >= CLOCKS_MAX;
+      input.disabled = full;
+      input.placeholder = full ? `${CLOCKS_MAX} cities is the most` : S.clocks.length ? 'Add another city' : 'Add a city, like Tokyo';
+    };
+    const add = (c) => {
+      if (!S.clocks.some((x) => x.tz === c.tz && x.name === c.name)) S.clocks = [...S.clocks, { name: c.name.slice(0, 40), tz: c.tz }].slice(0, CLOCKS_MAX);
+      save();
+      input.value = '';
+      picks.clear();
+      list.replaceChildren();
+      note.textContent = `Added ${c.name}.`;
+      drawRows();
+      input.focus();
+    };
+    let timer;
+    input.addEventListener('input', () => {
+      const q = input.value.trim();
+      if (picks.has(q)) { add(picks.get(q)); return; } // a suggestion was picked
+      clearTimeout(timer);
+      note.textContent = '';
+      if (q.length < 2) return;
+      timer = setTimeout(async () => {
+        const found = [];
+        try {
+          const j = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q.split(',')[0])}&count=8`)).json();
+          for (const r of j.results || []) if (validZone(r.timezone)) found.push([[r.name, r.admin1, r.country].filter(Boolean).join(', '), { name: r.name, tz: r.timezone }]);
+        } catch {} // offline: time zone names still work
+        const want = q.toLowerCase().replace(/\s+/g, '_');
+        for (const z of ZONES.filter((z) => z.includes('/') && (z.toLowerCase().startsWith(want) || z.split('/').pop().toLowerCase().startsWith(want))).slice(0, 4)) {
+          found.push([z.replace(/_/g, ' '), { name: z.split('/').pop().replace(/_/g, ' '), tz: z }]);
+        }
+        if (input.value.trim() !== q) return; // typed more since
+        picks.clear();
+        picksFor = q;
+        for (const [label, c] of found) if (!picks.has(label)) picks.set(label, c);
+        list.replaceChildren(...[...picks.keys()].map((label) => h('option', { value: label })));
+      }, 200);
+    });
+    const done = () => { clearTimeout(timer); refill(el); draw(); };
+    refill(el, h('form', { class: 'cd-form', onsubmit: async (e) => {
+      e.preventDefault();
+      const q = input.value.trim();
+      if (!q) { done(); return; }
+      if (picks.size && picksFor === q) { add(picks.values().next().value); return; }
+      note.textContent = 'Finding…';
+      try { add(await findZone(q)); } catch { note.textContent = `Couldn't find ${q}. Check the spelling, or add the country.`; }
+    } }, rows, input, list, note, h('div', { class: 'row' }, h('button', { class: 'chip', type: 'button', onclick: done }, 'Done'))));
+    drawRows();
+    input.focus();
+  };
+  clockViews.add(draw);
+  draw();
+  return el;
+}
+
 // ---------- calendar ----------
 // Reads Google Calendar or iCloud through the calendar's private iCal link, so no
 // sign-in is needed and nothing leaves this computer. The link is kept in local
@@ -2182,7 +2824,7 @@ async function saveCalendarLinks() {
   renderWidgets();
 }
 
-const RENDER = { weather: weatherWidget, todo: todoWidget, focus: focusWidget, sites: sitesWidget, pinned: pinnedWidget, recent: recentWidget, quote: quoteWidget, notes: notesWidget, countdown: countdownWidget, calendar: calendarWidget };
+const RENDER = { weather: weatherWidget, todo: todoWidget, focus: focusWidget, sites: sitesWidget, pinned: pinnedWidget, recent: recentWidget, quote: quoteWidget, notes: notesWidget, countdown: countdownWidget, calendar: calendarWidget, clocks: clocksWidget };
 
 // ---------- layout and edit mode ----------
 // Widgets are identified by key (each widget appears at most once).
@@ -2317,6 +2959,7 @@ let renderedAt = 0, renderedDay = '';
 function renderWidgets() {
   focusViews.clear();
   todoViews.clear();
+  clockViews.clear();
   $('#widgets').replaceChildren(...S.layout.map(buildWidget));
   renderedAt = Date.now();
   renderedDay = new Date().toDateString();
@@ -2516,6 +3159,10 @@ function buildPanel() {
 
   const bind = (id, key, prop, cast = (v) => v) => $(id).addEventListener('input', (e) => { S[key] = cast(e.target[prop]); update(); });
   $('#topBar').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { S.topBar = b.dataset.bar; update(); }));
+  $('#wpAuto').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    S.wpAuto = b.dataset.auto;
+    update();
+  }));
   $('#motion').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
     const fps = Number(b.dataset.fps);
     S.animated = fps > 0;
@@ -2632,7 +3279,7 @@ function filterPanel(text) {
 
 // Reset to default, one Customize section at a time. Undo puts it back.
 const RESETS = {
-  wallpaper: ['appearance', 'wallpaper', 'wallpaperLight', 'animated', 'fps', 'speed', 'wpColors'],
+  wallpaper: ['appearance', 'wallpaper', 'wallpaperLight', 'animated', 'fps', 'speed', 'wpColors', 'wpAuto'],
   glass: ['blur', 'tint', 'liquid', 'solidGlass', 'tiles'],
   clock: ['clockStyle', 'clockFont', 'clockSize', 'clockColor', 'clockColorLight', 'clockCustom', 'hour24'],
   greeting: ['greeting', 'name', 'greetingSize', 'quote'],
@@ -2834,7 +3481,7 @@ async function importSettings(file) {
 // Wallpaper and clock color swatches depend on the mode (and the user's own wallpaper
 // colors), so rebuild them when those change.
 let swatchMode = '';
-const swatchBg = (p) => (layered(p) ? `center / cover ${waveURL(p)}` : p.scene === 'lamp' ? `center / cover ${lampURL(p)}` : `conic-gradient(${p.c[0]}, ${p.c[1]}, ${p.c[2]}, ${p.c[0]})`);
+const swatchBg = (p) => (skyShader(p) ? `center / cover ${skyURL(p)}` : layered(p) ? `center / cover ${waveURL(p)}` : p.scene === 'lamp' ? `center / cover ${lampURL(p)}` : `conic-gradient(${p.c[0]}, ${p.c[1]}, ${p.c[2]}, ${p.c[0]})`);
 function buildSwatches() {
   const m = mode();
   const sig = `${m}${JSON.stringify(S.wpColors)}${photo?.thumb.length || 0}${JSON.stringify(S.clockCustom)}`;
@@ -2846,11 +3493,11 @@ function buildSwatches() {
     return h('button', {
       'data-key': key, title: custom ? `${p.name} (your colors)` : p.name, 'aria-label': p.name,
       class: custom ? 'custom' : '', style: `background: ${swatchBg(p)}`,
-      onclick: () => { S[modeSet().wpKey] = key; update(); },
+      onclick: () => { S[modeSet().wpKey] = key; S.wpAuto = 'off'; if (key === 'sky') checkWeatherWallpaper(); update(); },
     });
   }), ...(photo ? [h('span', { class: 'swatch-wrap' }, h('button', {
     'data-key': 'photo', title: 'Your photo', 'aria-label': 'Your photo', class: 'photo',
-    style: `background: center / cover url("${photo.thumb}")`, onclick: () => { S[modeSet().wpKey] = 'photo'; update(); },
+    style: `background: center / cover url("${photo.thumb}")`, onclick: () => { S[modeSet().wpKey] = 'photo'; S.wpAuto = 'off'; update(); },
   }), h('button', { class: 'swatch-x', title: 'Remove your photo', 'aria-label': 'Remove your photo', onclick: (e) => { e.stopPropagation(); removePhoto(); } }))] : []));
   $('#clockColors').replaceChildren(...Object.entries(set.colors).map(([key, c]) => h('button', {
     'data-key': key, title: c.name, 'aria-label': `${c.name} clock`,
@@ -2904,7 +3551,7 @@ function drawColorEditor() {
   const m = mode(), key = wallpaperKey(m), p = presetFor(m);
   const sig = `${m}:${key}`;
   // A photo keeps its own colors.
-  $('.colors-box').hidden = key === 'photo';
+  $('.colors-box').hidden = key === 'photo' || key === 'sky'; // the Weather wallpaper's colors come from the weather
   $('#wpColorsFor').textContent = key === 'photo' ? '' : `· ${presetOf(m, key).name}`;
   $('#wpReset').hidden = !S.wpColors[wpColorKey(m, key)];
   if (sig === colorEditorFor) return; // don't rebuild under a picker that's being dragged
@@ -2992,7 +3639,12 @@ function syncPanel() {
   drawSummaries();
   const set = modeSet();
   const mark = (sel, active) => document.querySelectorAll(`${sel} button`).forEach((b) => b.classList.toggle('on', active(b)));
-  mark('#swatches', (b) => b.dataset.key === S[set.wpKey]);
+  mark('#swatches', (b) => b.dataset.key === wallpaperKey(set.mode));
+  mark('#wpAuto', (b) => b.dataset.auto === S.wpAuto);
+  $('#wpAutoNote').textContent = S.wpAuto === 'daily' ? 'A different wallpaper each day. Picking one turns this off.'
+    : wallpaperKey(mode()) !== 'sky' ? ''
+    : !(S.city || S.useLocation) ? 'The Weather wallpaper shows the weather in your Weather city. Set a city there first; until then it shows a sunny sky.'
+    : `The Weather wallpaper shows the weather in ${S.useLocation ? S.coordsName || 'your location' : S.city}${wx ? `: ${wxLabel(wx.code).toLowerCase()}${wx.day === 0 ? ' tonight' : ' now'}` : ''}. It changes when the weather does.`;
   mark('#clockColors', (b) => b.dataset.key === S[set.colorKey]);
   mark('#clockMatch', (b) => b.dataset.key === S[set.colorKey]);
   mark('#appearance', (b) => b.dataset.mode === S.appearance);
@@ -3085,7 +3737,7 @@ const widgetEl = (k) => `.widget[data-k="${k}"]`;
 // Small setup forms shown inside the tour card. Each returns the elements to show.
 const TOUR_SETUP = {
   pick() {
-    const keys = ['weather', 'calendar', 'todo', 'notes', 'focus', 'countdown', 'sites', 'pinned', 'recent'];
+    const keys = ['weather', 'calendar', 'todo', 'notes', 'focus', 'clocks', 'countdown', 'sites', 'pinned', 'recent'];
     const chips = h('div', { class: 'chips' }, ...keys.map((k) => h('button', {
       class: placed(k) ? 'on' : '',
       onclick: (e) => {
@@ -3189,7 +3841,7 @@ const TOUR = [
 ];
 // What's new: one quiet line after an update, offered once to people who already took the
 // setup tour. Raise NEWS_ID (and change the line in newtab.html) when there's something new.
-const NEWS_ID = '1.1.5';
+const NEWS_ID = '1.1.6';
 let activeTour = TOUR;
 const tourSteps = () => activeTour.filter((s) => !s.when || s.when());
 let tourStep = -1;
@@ -3286,7 +3938,11 @@ function closeNews() {
 }
 $('#newsTipLook').addEventListener('click', () => {
   closeNews();
-  openPanelAt('wallpaper', '#swatches');
+  // Adds the widget (if it isn't there yet) and opens its form to type a city.
+  if (!S.layout.some((w) => w.k === 'clocks')) { setWidgetOn('clocks', true); update(); renderWidgets(); }
+  const w = $('.widget[data-k="clocks"]');
+  w.scrollIntoView({ block: 'center' });
+  if (!S.clocks.length) w.querySelector('button.chip')?.click();
 });
 $('#newsTipKeep').addEventListener('click', closeNews);
 $('#newsTipClose').addEventListener('click', closeNews);
