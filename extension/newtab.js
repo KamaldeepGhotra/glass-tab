@@ -782,6 +782,21 @@ const FONTS = {
   tall:      { name: 'Tall',      stack: '"Avenir Next Condensed", Bahnschrift, "Arial Narrow", sans-serif', weight: 600 },
   geometric: { name: 'Geometric', stack: 'Futura, "Century Gothic", sans-serif', weight: 500 },
 };
+// The greeting can use the page's own font (as before) or any of the clock fonts.
+const GREETING_FONTS = { page: { name: 'Standard', stack: '-apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif', weight: 500 }, ...FONTS };
+// What the greeting says. "part" is morning, afternoon or evening.
+const GREETINGS = {
+  time:    { name: 'Time of day', text: (part) => `Good ${part}` },
+  short:   { name: 'Short',       text: (part) => part[0].toUpperCase() + part.slice(1) },
+  hello:   { name: 'Hello',       text: () => 'Hello' },
+  hey:     { name: 'Hey',         text: () => 'Hey' },
+  welcome: { name: 'Welcome back', text: () => 'Welcome back' },
+  custom:  { name: 'Your own',    text: () => S.greetingText || 'Hello' },
+};
+const dayPart = (hr = new Date().getHours()) => (hr < 5 ? 'evening' : hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening');
+function greetingLine(part = dayPart()) {
+  return `${(GREETINGS[S.greetingStyle] || GREETINGS.time).text(part)}${S.name ? `, ${S.name}` : ''}`;
+}
 
 // Soft tints only, so the clock never clashes with the wallpapers.
 // Light mode uses deep ink tones instead, so the clock stays readable.
@@ -909,6 +924,7 @@ const DEFAULTS = {
   blur: 18, tint: 10, liquid: true, solidGlass: false, tiles: true,
   clockStyle: 'clear', clockFont: 'tall', clockSize: 140, clockColor: 'white', clockColorLight: 'ink', hour24: false,
   name: '', greeting: true, greetingSize: 22,
+  greetingStyle: 'time', greetingText: '', greetingFont: 'page', greetingColor: 'text', greetingColorLight: 'text', // 'text' follows the page's text color
   quote: 'caption', // 'off' | 'caption' | 'widget'
   layout: [{ k: 'todo', size: 'L' }, { k: 'weather', size: 'M' }, { k: 'sites', size: 'M' }], // = tidyLayout of these three
   city: '', units: 'c', useLocation: false, coords: null, coordsName: '',
@@ -1126,8 +1142,8 @@ function mode() {
 // Per-mode choices: wallpaper list, saved wallpaper key, clock colors, saved clock color key.
 function modeSet(m = mode()) {
   return m === 'light'
-    ? { mode: 'light', presets: LIGHT_PRESETS, wpKey: 'wallpaperLight', colors: LIGHT_CLOCK_COLORS, colorKey: 'clockColorLight' }
-    : { mode: 'dark', presets: PRESETS, wpKey: 'wallpaper', colors: CLOCK_COLORS, colorKey: 'clockColor' };
+    ? { mode: 'light', presets: LIGHT_PRESETS, wpKey: 'wallpaperLight', colors: LIGHT_CLOCK_COLORS, colorKey: 'clockColorLight', greetKey: 'greetingColorLight' }
+    : { mode: 'dark', presets: PRESETS, wpKey: 'wallpaper', colors: CLOCK_COLORS, colorKey: 'clockColor', greetKey: 'greetingColor' };
 }
 // "Match wallpaper": the most colorful of the wallpaper's colors, lifted toward white in
 // dark mode and deepened toward ink in light mode, so the clock stays readable.
@@ -1151,6 +1167,14 @@ function clockRgb(m) {
   if (key === 'match') return matchRgb(m);
   if (HEX.test(key)) return hexRgb(key);
   return (set.colors[key] || Object.values(set.colors)[0]).rgb;
+}
+// The greeting's color: the page's text color, the clock's, or one picked like the clock's.
+function greetingColor(m) {
+  const set = modeSet(lookMode(m)), key = S[set.greetKey];
+  if (key === 'clock') return `rgb(${clockRgb(m)})`;
+  if (key === 'match') return `rgb(${matchRgb(m)})`;
+  if (HEX.test(key)) return key;
+  return set.colors[key] ? `rgb(${set.colors[key].rgb})` : 'currentColor';
 }
 // The wallpaper can change by itself: a different one each day (the same on every
 // computer, since it comes from the date), or one that suits the weather in the Weather
@@ -1260,12 +1284,15 @@ function varsFor(m) {
   const f = FONTS[S.clockFont] || FONTS.tall;
   // Thin strokes leave no surface to show glass, so glass styles get a heavier weight.
   const weight = S.clockStyle !== 'solid' && f.weight < 400 ? 400 : f.weight;
+  // Thin weights are hard to read at greeting sizes.
+  const gf = GREETING_FONTS[S.greetingFont] || GREETING_FONTS.page;
   return {
     '--base': p.base, '--c1': p.c[0], '--c2': p.c[1], '--c3': p.c[2], '--bar': (TOP_BAR[S.topBar] || TOP_BAR.chrome)[m],
     '--wave': skyShader(p) ? skyURL(p) : layered(p) ? waveURL(p) : p.scene === 'lamp' ? lampURL(p) : 'none', '--blob-display': layered(p) || p.photo || p.scene === 'lamp' ? 'none' : 'block', '--photo-display': p.photo ? 'block' : 'none',
     '--blur': `${S.blur}px`, '--tint': String(S.tint / 100),
     '--clock-font': f.stack, '--clock-weight': String(weight), '--clock-size': `${S.clockSize}px`, '--greeting-size': `${S.greetingSize}px`,
     '--clock-rgb': clockRgb(m),
+    '--greeting-font': gf.stack, '--greeting-weight': String(Math.max(400, gf.weight)), '--greeting-color': greetingColor(m),
   };
 }
 
@@ -1432,11 +1459,10 @@ async function setGlassGoogle(on, opts) {
 function updateClock() {
   const d = new Date();
   let hr = d.getHours();
-  const part = hr < 5 ? 'evening' : hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening';
   if (!S.hour24) hr = hr % 12 || 12;
   $('#clock').textContent = `${hr}:${String(d.getMinutes()).padStart(2, '0')}`;
   $('#date').textContent = d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-  $('#greeting').textContent = S.greeting ? `Good ${part}${S.name ? `, ${S.name}` : ''}` : '';
+  $('#greeting').textContent = S.greeting ? greetingLine(dayPart(d.getHours())) : '';
   const [text, who] = todaysQuote();
   $('#quoteCaption').textContent = S.quote === 'caption' ? `"${text}" — ${who}` : '';
 }
@@ -3155,6 +3181,13 @@ function buildPanel() {
     $('#fonts').append(h('button', { 'data-key': key, style: `font-family: ${f.stack.replaceAll('"', "'")}`, onclick: () => { S.clockFont = key; update(); } }, f.name));
   }
   $('#styles').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { S.clockStyle = b.dataset.style; update(); }));
+  for (const key of Object.keys(GREETINGS)) {
+    $('#greetingStyles').append(h('button', { 'data-key': key, onclick: () => { S.greetingStyle = key; update(); if (key === 'custom') $('#greetingText').focus(); } }));
+  }
+  for (const [key, f] of Object.entries(GREETING_FONTS)) {
+    $('#greetingFonts').append(h('button', { 'data-key': key, style: `font-family: ${f.stack.replaceAll('"', "'")}`, onclick: () => { S.greetingFont = key; update(); } }, f.name));
+  }
+  $('#greetingMatch').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { S[modeSet().greetKey] = b.dataset.key; update(); }));
   $('#quoteModes').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => setQuoteMode(b.dataset.mode)));
 
   const bind = (id, key, prop, cast = (v) => v) => $(id).addEventListener('input', (e) => { S[key] = cast(e.target[prop]); update(); });
@@ -3181,6 +3214,7 @@ function buildPanel() {
   bind('#greetingOn', 'greeting', 'checked');
   bind('#greetingSize', 'greetingSize', 'value', Number);
   bind('#name', 'name', 'value', (v) => v.trim());
+  bind('#greetingText', 'greetingText', 'value', (v) => v.trim());
   $('#city').addEventListener('change', (e) => { S.city = e.target.value.trim(); S.useLocation = false; update(); renderWidgets(); });
   // Suggest places while typing ("Fresno, California, United States"); picking one uses it straight away.
   let cityTimer;
@@ -3282,7 +3316,7 @@ const RESETS = {
   wallpaper: ['appearance', 'wallpaper', 'wallpaperLight', 'animated', 'fps', 'speed', 'wpColors', 'wpAuto'],
   glass: ['blur', 'tint', 'liquid', 'solidGlass', 'tiles'],
   clock: ['clockStyle', 'clockFont', 'clockSize', 'clockColor', 'clockColorLight', 'clockCustom', 'hour24'],
-  greeting: ['greeting', 'name', 'greetingSize', 'quote'],
+  greeting: ['greeting', 'name', 'greetingSize', 'greetingStyle', 'greetingText', 'greetingFont', 'greetingColor', 'greetingColorLight', 'quote'],
   widgets: ['layout'],
   weather: ['city', 'units', 'useLocation', 'coords', 'coordsName'],
   chrome: ['topBar'],
@@ -3484,7 +3518,7 @@ let swatchMode = '';
 const swatchBg = (p) => (skyShader(p) ? `center / cover ${skyURL(p)}` : layered(p) ? `center / cover ${waveURL(p)}` : p.scene === 'lamp' ? `center / cover ${lampURL(p)}` : `conic-gradient(${p.c[0]}, ${p.c[1]}, ${p.c[2]}, ${p.c[0]})`);
 function buildSwatches() {
   const m = mode();
-  const sig = `${m}${JSON.stringify(S.wpColors)}${photo?.thumb.length || 0}${JSON.stringify(S.clockCustom)}`;
+  const sig = `${m}${JSON.stringify(S.wpColors)}${photo?.thumb.length || 0}${JSON.stringify(S.clockCustom)}${S[modeSet(m).greetKey]}`;
   if (sig === swatchMode) return;
   swatchMode = sig;
   const set = modeSet(m);
@@ -3509,6 +3543,19 @@ function buildSwatches() {
     onclick: () => { S[modeSet().colorKey] = hex; update(); },
   }), h('button', { class: 'swatch-x', title: 'Remove this color', 'aria-label': `Remove your color ${hex}`, onclick: (e) => { e.stopPropagation(); removeClockColor(set.mode, hex); } }))),
   ...(S.clockCustom[set.mode].length < MAX_CLOCK_CUSTOM ? [addClockColor(set)] : []));
+  // The greeting picks from the same colors as the clock, the clock's own included.
+  const own = S[set.greetKey];
+  const picker = h('input', { type: 'color', value: HEX.test(own) ? own : '#ffffff', 'aria-label': 'Pick your own greeting color' });
+  picker.addEventListener('input', () => document.documentElement.style.setProperty('--greeting-color', picker.value));
+  picker.addEventListener('change', () => { S[set.greetKey] = picker.value.toLowerCase(); update(); });
+  const ownHexes = [...new Set([...S.clockCustom[set.mode], ...(HEX.test(own) ? [own] : [])])];
+  $('#greetingColors').replaceChildren(...Object.entries(set.colors).map(([key, c]) => h('button', {
+    'data-key': key, title: c.name, 'aria-label': `${c.name} greeting`, style: `background: rgb(${c.rgb})`,
+    onclick: () => { S[modeSet().greetKey] = key; update(); },
+  })), ...ownHexes.map((hex) => h('button', {
+    'data-key': hex, title: `Your color ${hex}`, 'aria-label': `Your color ${hex} greeting`, class: 'own', style: `background: ${hex}`,
+    onclick: () => { S[modeSet().greetKey] = hex; update(); },
+  })), h('label', { class: 'add-color', title: 'Pick your own color' }, picker));
 }
 // "+" opens Chrome's color picker. The clock follows the picker while it's open; closing
 // it keeps the color as one of yours and picks it.
@@ -3619,7 +3666,7 @@ function drawSummaries() {
   set('#sumWallpaper', `${p.name}${S.wpColors[wpColorKey(m, wallpaperKey(m))] ? ' (yours)' : ''} · ${S.appearance === 'auto' ? 'auto' : S.appearance} · ${fps}`);
   set('#sumGlass', `${S.solidGlass ? 'Less transparent' : S.liquid ? 'Liquid' : 'Frosted'}${S.tiles ? '' : ' · no widget tiles'}`);
   set('#sumClock', `${(FONTS[S.clockFont] || FONTS.tall).name} · ${{ solid: 'solid', clear: 'clear glass', frost: 'frosted' }[S.clockStyle]}`);
-  set('#sumGreeting', `${S.greeting ? 'Greeting on' : 'Greeting off'} · quote ${{ off: 'off', caption: 'under clock', widget: 'widget' }[S.quote]}`);
+  set('#sumGreeting', `${S.greeting ? `"${greetingLine()}"` : 'Greeting off'} · quote ${{ off: 'off', caption: 'under clock', widget: 'widget' }[S.quote]}`);
   set('#sumWidgets', `${S.layout.length} on`);
   set('#sumTodo', todoSync ? `${SYNC[todoSync.provider].name}${syncProblem === 'signin' ? ' · sign in again' : ''}` : 'On this computer');
   const signedIn = calAccounts().map((k) => CAL_ACCOUNTS[k].name);
@@ -3649,6 +3696,12 @@ function syncPanel() {
   mark('#clockMatch', (b) => b.dataset.key === S[set.colorKey]);
   mark('#appearance', (b) => b.dataset.mode === S.appearance);
   mark('#fonts', (b) => b.dataset.key === S.clockFont);
+  mark('#greetingStyles', (b) => b.dataset.key === S.greetingStyle);
+  document.querySelectorAll('#greetingStyles button').forEach((b) => { b.textContent = b.dataset.key === 'custom' ? GREETINGS.custom.name : GREETINGS[b.dataset.key].text(dayPart()); });
+  $('#greetingTextRow').hidden = S.greetingStyle !== 'custom';
+  mark('#greetingFonts', (b) => b.dataset.key === S.greetingFont);
+  mark('#greetingMatch', (b) => b.dataset.key === S[set.greetKey]);
+  mark('#greetingColors', (b) => b.dataset.key === S[set.greetKey]);
   drawWidgetRows();
   $('#photoPick').textContent = photo ? 'Choose a different photo' : 'Use your own photo';
   mark('#styles', (b) => b.dataset.style === S.clockStyle);
@@ -3666,6 +3719,7 @@ function syncPanel() {
   $('#greetingOn').checked = S.greeting;
   $('#greetingSize').value = S.greetingSize;
   if (document.activeElement !== $('#name')) $('#name').value = S.name;
+  if (document.activeElement !== $('#greetingText')) $('#greetingText').value = S.greetingText;
   $('#city').value = S.city;
   $('#units').value = S.units;
   if (!$('#useLocation').disabled) $('#useLocation').textContent = S.useLocation ? `Using your location${S.coordsName ? ` (${S.coordsName})` : ''} · Turn off` : 'Use my location';

@@ -164,10 +164,22 @@
       <label class="toggle"><input type="checkbox" id="hour24"> 24-hour time</label>
     </details>
 
-    <details class="group" data-group="greeting" data-words="name hello quote">
+    <details class="group" data-group="greeting" data-words="name hello quote greeting message font color size">
       <summary><span>Greeting and quote</span><span class="sum" id="sumGreeting"></span></summary>
       <label class="toggle"><input type="checkbox" id="greetingOn"> Show greeting</label>
       <label class="field">Your name <input id="name" placeholder="Optional" maxlength="30"></label>
+      <h3 class="sub">Message</h3>
+      <div id="greetingStyles" class="chips"></div>
+      <label class="field" id="greetingTextRow">Your message <input id="greetingText" placeholder="Hello there" maxlength="40"></label>
+      <h3 class="sub">Font</h3>
+      <div id="greetingFonts" class="chips"></div>
+      <h3 class="sub">Color</h3>
+      <div id="greetingMatch" class="chips">
+        <button data-key="text">Page text</button>
+        <button data-key="clock">Same as clock</button>
+        <button data-key="match" title="The greeting takes a tint from the wallpaper, and changes with it">Match wallpaper</button>
+      </div>
+      <div id="greetingColors" class="swatches small"></div>
       <label class="slider">Greeting size <input type="range" id="greetingSize" min="14" max="48" step="1"></label>
       <h3 class="sub">Quote</h3>
       <div id="quoteModes" class="chips">

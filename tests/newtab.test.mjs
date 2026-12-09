@@ -206,6 +206,35 @@ try {
   check('× removes a city at once', (await evalIn(sid, `S.clocks.length`)) === 0);
   await evalIn(sid, `setWidgetOn('clocks', false); renderWidgets(); 1`);
 
+  // The greeting: its message, font, color and size can be changed like the clock's.
+  const gr = await evalIn(sid, `(() => {
+    const out = [], g = document.querySelector('#greeting'), css = () => getComputedStyle(g);
+    S.appearance = 'dark'; S.wallpaper = 'lights'; S.greeting = true; S.name = 'Sam'; update(); updateClock();
+    const pageColor = css().color;
+    if (!/^Good (morning|afternoon|evening), Sam$/.test(g.textContent)) out.push('default ' + g.textContent);
+    document.querySelector('#greetingStyles [data-key="hello"]').click(); updateClock();
+    if (g.textContent !== 'Hello, Sam') out.push('hello ' + g.textContent);
+    document.querySelector('#greetingStyles [data-key="custom"]').click();
+    if (document.querySelector('#greetingTextRow').hidden) out.push('own message row hidden');
+    const t = document.querySelector('#greetingText'); t.value = ' Ahoy '; t.dispatchEvent(new Event('input')); updateClock();
+    if (g.textContent !== 'Ahoy, Sam') out.push('custom ' + g.textContent);
+    document.querySelector('#greetingFonts [data-key="editorial"]').click();
+    if (!/Didot/.test(css().fontFamily)) out.push('font ' + css().fontFamily);
+    S.clockColor = 'rose'; document.querySelector('#greetingMatch [data-key="clock"]').click();
+    if (css().color !== 'rgb(255, 168, 204)') out.push('same as clock ' + css().color);
+    document.querySelector('#greetingColors [data-key="mint"]').click();
+    if (css().color !== 'rgb(140, 236, 226)' || !document.querySelector('#greetingColors [data-key="mint"]').classList.contains('on')) out.push('swatch ' + css().color);
+    S.greetingColor = '#123456'; update();
+    if (css().color !== 'rgb(18, 52, 86)' || !document.querySelector('#greetingColors [data-key="#123456"]')) out.push('own color ' + css().color);
+    S.greetingSize = 40; update();
+    if (css().fontSize !== '40px') out.push('size ' + css().fontSize);
+    resetGroup('greeting'); updateClock();
+    if (css().color !== pageColor || !/Good/.test(g.textContent) || /Didot/.test(css().fontFamily)) out.push('reset ' + css().color + ' ' + g.textContent);
+    S.clockColor = 'white'; update();
+    return out.join(', ');
+  })()`);
+  check('greeting message, font, color and size', gr === '', gr);
+
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);
   await evalIn(fresh.sid, `localStorage.clear(); location.reload()`);
