@@ -117,6 +117,9 @@ try {
     wxCheckedAt = Infinity; // no real weather while testing
     wx = { code: 63, day: 1 };
     if (presetFor('dark').wx !== 'sun') out.push('no city should be sunny');
+    // Picking Weather must survive a reload: settings go through migrate on every load.
+    const kept = migrate({ ...JSON.parse(JSON.stringify(S)), wallpaper: 'sky', wallpaperLight: 'sky' });
+    if (kept.wallpaper !== 'sky' || kept.wallpaperLight !== 'sky') out.push('reload lost Weather ' + kept.wallpaper + '/' + kept.wallpaperLight);
     S.city = 'Somewhere';
     const want = { 0: 'sun', 2: 'partly', 3: 'cloudy', 45: 'fog', 61: 'rain', 81: 'rain', 73: 'snow', 86: 'snow', 95: 'storm' };
     for (const [code, kind] of Object.entries(want)) { wx = { code: +code, day: 1 }; if (presetFor('dark').wx !== kind) out.push(code + ' ' + presetFor('dark').wx); }

@@ -46,7 +46,7 @@ const LIGHT_PRESETS = {
 // Wallpapers that were retired, mapped to the closest current one. Dark and light keys
 // never share a name, so one list covers both modes.
 const RETIRED = {
-  ember: 'sunset', dusk: 'neon', forest: 'aurora', dawn: 'prism', sky: 'mist', lilac: 'prism', sage: 'mist',
+  ember: 'sunset', dusk: 'neon', forest: 'aurora', dawn: 'prism', lilac: 'prism', sage: 'mist',
   midnight: 'aurora', rose: 'neon', lagoon: 'aurora', graphite: 'ink',
   blossom: 'petal', sorbet: 'prism', coast: 'mist', citrus: 'prism', pearl: 'paper',
 };
@@ -971,6 +971,8 @@ function migrate(raw) {
   if (!s.defaults107) {
     if (s.wallpaper === 'aurora') s.wallpaper = DEFAULTS.wallpaper;
     if (s.wallpaperLight === 'mist') s.wallpaperLight = DEFAULTS.wallpaperLight;
+    // The old Sky wallpaper, retired in 1.0.7. "sky" is now the Weather wallpaper.
+    if (s.wallpaperLight === 'sky') s.wallpaperLight = 'mist';
     s.defaults107 = true;
   }
   for (const k of ['wallpaper', 'wallpaperLight']) if (RETIRED[s[k]]) s[k] = RETIRED[s[k]];
