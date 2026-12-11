@@ -24,17 +24,12 @@ Dashboard: <https://chrome.google.com/webstore/devconsole>, then click **Glass T
 
 If the dashboard says it can't submit, click **Why can't I submit?** at the top. It lists the boxes that are empty.
 
-**Current version:** 1.1.6, zip `store/glass-tab-1.1.6.zip`. (1.1.5 was never submitted; 1.1.6 includes it.)
-**Since the last listing update (1.1.4):** a World clocks widget (up to six cities, Small, Medium
-or Large; cities are looked up with Open-Meteo, the same as Weather, to find their time zone).
-A Weather wallpaper that shows the weather in the Weather city: sunshine and drifting clouds, a moon and stars at
-night, clouds, mist, falling snow, and rain running down a window with a misty forest behind (lightning flashes in storms). A setting for a new
-wallpaper each day. Three more new wallpapers for light and dark mode: Bokeh, Contours and Orbit. Calendar sign-in for Google Calendar and Outlook is in the
-code but stays hidden in the store copy until Google and Microsoft approve the app (`SYNC_TESTING`).
-**Description:** paste the whole block again (new wallpapers, the Weather wallpaper, world clocks).
-**Privacy:** paste the **identity justification** and **Host permission justification** boxes
-again (they mention calendar sign-in). No new permissions and no new install warning. Push
-`docs/privacy.html` before submitting (calendar sign-in and World clocks rows).
+**Current version:** 1.1.7, zip `store/glass-tab-1.1.7.zip`.
+**Since the last listing update (1.1.6):** greeting options: the message (Good morning, Hello,
+your own words and more), font and color. Fixed: the Weather wallpaper switched to another
+wallpaper by itself after every new tab.
+**Description:** paste the whole block again (greeting options).
+**Privacy:** nothing to change. No new permissions and no new install warning.
 **Screenshots:** the five in `store/` were taken for 1.0.7 and are already uploaded; nothing to change.
 
 ---
@@ -58,7 +53,7 @@ Glass Tab turns every new tab into a calm, liquid-glass home screen.
 
 A clock like your lock screen
 • Clear glass, frosted glass or solid, in seven fonts and colors picked to match the wallpapers, or add colors of your own
-• A greeting and a daily quote, both optional
+• A greeting in your own words, font and color, and a daily quote, both optional
 
 Wallpapers that move
 • Curated wallpapers for light and dark mode: a lava lamp, drifting dunes, silk ribbons, northern lights, bokeh lights, a topographic map, moons in orbit, layered waves and soft glows, and you can change their colors

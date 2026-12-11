@@ -3897,7 +3897,7 @@ const TOUR = [
 ];
 // What's new: one quiet line after an update, offered once to people who already took the
 // setup tour. Raise NEWS_ID (and change the line in newtab.html) when there's something new.
-const NEWS_ID = '1.1.6';
+const NEWS_ID = '1.1.7';
 let activeTour = TOUR;
 const tourSteps = () => activeTour.filter((s) => !s.when || s.when());
 let tourStep = -1;
@@ -3994,11 +3994,7 @@ function closeNews() {
 }
 $('#newsTipLook').addEventListener('click', () => {
   closeNews();
-  // Adds the widget (if it isn't there yet) and opens its form to type a city.
-  if (!S.layout.some((w) => w.k === 'clocks')) { setWidgetOn('clocks', true); update(); renderWidgets(); }
-  const w = $('.widget[data-k="clocks"]');
-  w.scrollIntoView({ block: 'center' });
-  if (!S.clocks.length) w.querySelector('button.chip')?.click();
+  openPanelAt('greeting', '#greetingStyles button');
 });
 $('#newsTipKeep').addEventListener('click', closeNews);
 $('#newsTipClose').addEventListener('click', closeNews);

@@ -17,8 +17,7 @@ try {
   await evalIn(sid, `document.querySelector('#newsTipLook').click()`);
   await sleep(500);
   check('news button closes and is remembered', await evalIn(sid, `document.querySelector('#newsTip').hidden && localStorage.getItem('glassTabNews') === NEWS_ID`));
-  check('news button adds world clocks', await evalIn(sid, `S.layout.some((w) => w.k === 'clocks') && !!document.querySelector('.widget[data-k="clocks"] form')`));
-  await evalIn(sid, `setWidgetOn('clocks', false); update(); renderWidgets(); 1`);
+  check('news button opens greeting settings', await evalIn(sid, `!document.querySelector('#panel').hidden && document.querySelector('#panel .group[data-group="greeting"]').open`));
   await evalIn(sid, `setPanel(false); 1`);
 
   // The glass bar on the new tab.
