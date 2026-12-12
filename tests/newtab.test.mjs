@@ -255,6 +255,14 @@ try {
   await c.send('Emulation.setTimezoneOverride', { timezoneId: '' }, sid);
   check('backup named with the local date', backupName === 'glass-tab-settings-2026-03-10.json', backupName);
 
+  // A yearly countdown from February 29 lands on the next leap day when there is one.
+  const leap = await evalIn(sid, `(() => {
+    const Real = Date, at = new Real(2027, 5, 1, 12).getTime();
+    window.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [at])); } static now() { return at; } };
+    try { return countdownDays({ date: '2024-02-29', yearly: true }).target.toDateString(); } finally { window.Date = Real; }
+  })()`);
+  check('yearly countdown keeps February 29', leap === 'Tue Feb 29 2028', leap);
+
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);
   await evalIn(fresh.sid, `localStorage.clear(); location.reload()`);

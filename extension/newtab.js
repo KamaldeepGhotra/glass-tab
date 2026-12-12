@@ -2307,10 +2307,12 @@ function notesWidget(size) {
 // COUNTDOWN_MAX; one that repeats every year (a birthday) counts to the next one.
 function countdownDays(c) {
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const target = new Date(`${c.date}T00:00`);
+  let target = new Date(`${c.date}T00:00`);
   if (c.yearly) {
-    target.setFullYear(today.getFullYear());
-    if (target < today) target.setFullYear(today.getFullYear() + 1);
+    // Built from the month and day each time, so February 29 lands on the next leap day
+    // (and on March 1 in other years).
+    const on = (y) => new Date(y, target.getMonth(), target.getDate());
+    target = on(today.getFullYear()) < today ? on(today.getFullYear() + 1) : on(today.getFullYear());
   }
   return { target, days: Math.round((target - today) / 864e5) };
 }
