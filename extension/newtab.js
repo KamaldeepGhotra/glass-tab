@@ -2335,7 +2335,7 @@ function countdownWidget(size) {
     const big = days === 0 ? 'Today' : String(Math.abs(days));
     const unit = days === 0 ? '' : `${Math.abs(days) === 1 ? 'day' : 'days'}${days < 0 ? ' ago' : ''}`;
     const when = target.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: target.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
-    const weeks = days > 13 ? `${Math.floor(days / 7)} weeks, ${days % 7} ${days % 7 === 1 ? 'day' : 'days'}` : null;
+    const weeks = days > 13 ? `${Math.floor(days / 7)} weeks${days % 7 ? `, ${days % 7} ${days % 7 === 1 ? 'day' : 'days'}` : ''}` : null;
     refill(el,
       h('div', { class: 'whead' }, h('h3', {}, title || 'Countdown'), editBtn('Edit')),
       h('div', { class: 'cd-num' }, big, h('span', {}, ` ${unit}`)),

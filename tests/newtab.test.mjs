@@ -263,6 +263,16 @@ try {
   })()`);
   check('yearly countdown keeps February 29', leap === 'Tue Feb 29 2028', leap);
 
+  // Whole weeks don't say "0 days".
+  const weeks = await evalIn(sid, `(() => {
+    const was = S.countdowns, d = new Date(); d.setDate(d.getDate() + 14);
+    S.countdowns = [{ title: 'Trip', date: \`\${d.getFullYear()}-\${String(d.getMonth() + 1).padStart(2, '0')}-\${String(d.getDate()).padStart(2, '0')}\`, yearly: false }];
+    const text = countdownWidget('M').querySelector('.muted').textContent;
+    S.countdowns = was;
+    return text;
+  })()`);
+  check('countdown whole weeks', / · 2 weeks$/.test(weeks), weeks);
+
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);
   await evalIn(fresh.sid, `localStorage.clear(); location.reload()`);
