@@ -151,7 +151,7 @@
     }
     out = Number(out.toPrecision(6));
     const label = (u) => (u === 'k' ? ' K' : TEMPS[u] ? `°${u.toUpperCase()}` : ` ${u}`);
-    return { value: out, text: `${v.toLocaleString()}${label(from)} = ${out.toLocaleString(undefined, { maximumFractionDigits: 6 })}${label(to)}` };
+    return { value: out, text: `${v.toLocaleString(undefined, { maximumFractionDigits: 6 })}${label(from)} = ${out.toLocaleString(undefined, { maximumFractionDigits: 6 })}${label(to)}` };
   }
 
   function copy(text) {
