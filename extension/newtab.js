@@ -2071,6 +2071,8 @@ function todoWidget(size) {
         getSelection().selectAllChildren(text);
       });
       text.addEventListener('keydown', (e) => {
+        // Enter on a task reached with Tab starts editing it, like a click.
+        if (e.key === 'Enter' && !text.isContentEditable) { e.preventDefault(); text.click(); return; }
         if (e.key === 'Enter') { e.preventDefault(); text.blur(); }
         if (e.key === 'Escape') { text.textContent = t.text; text.blur(); }
       });

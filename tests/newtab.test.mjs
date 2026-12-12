@@ -284,6 +284,25 @@ try {
   })()`);
   check('focus count starts again after midnight', focusCount === '0 sessions today', focusCount);
 
+  // A task can be edited from the keyboard: Tab to it, Enter to edit, Enter to save.
+  await c.send('Emulation.setFocusEmulationEnabled', { enabled: true }, sid); // focus and blur fire in a background tab
+  const todoKeys = await evalIn(sid, `(() => {
+    const out = [], was = S.todos, on = S.layout.some((w) => w.k === 'todo');
+    S.todos = [{ text: 'Buy milk', done: false }];
+    setWidgetOn('todo', true); renderWidgets();
+    const key = (t, k, more = {}) => t.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...more }));
+    const span = document.querySelector('.widget[data-k="todo"] .todo li span');
+    span.focus(); key(span, 'Enter');
+    if (!span.isContentEditable) out.push('Enter did not start editing');
+    span.textContent = 'Buy oat milk';
+    key(span, 'Enter');
+    if (S.todos[0].text !== 'Buy oat milk') out.push('not saved ' + S.todos[0].text);
+    S.todos = was; save(); if (!on) setWidgetOn('todo', false); renderWidgets();
+    return out.join(', ');
+  })()`);
+  await c.send('Emulation.setFocusEmulationEnabled', { enabled: false }, sid);
+  check('to-do edits from the keyboard', todoKeys === '', todoKeys);
+
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);
   await evalIn(fresh.sid, `localStorage.clear(); location.reload()`);
