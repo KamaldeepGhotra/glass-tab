@@ -2071,6 +2071,7 @@ function todoWidget(size) {
         getSelection().selectAllChildren(text);
       });
       text.addEventListener('keydown', (e) => {
+        if (e.isComposing) return; // Enter picks a word in a Japanese, Chinese or Korean keyboard
         // Enter on a task reached with Tab starts editing it, like a click.
         if (e.key === 'Enter' && !text.isContentEditable) { e.preventDefault(); text.click(); return; }
         if (e.key === 'Enter') { e.preventDefault(); text.blur(); }

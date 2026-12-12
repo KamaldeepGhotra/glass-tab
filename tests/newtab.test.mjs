@@ -295,6 +295,8 @@ try {
     span.focus(); key(span, 'Enter');
     if (!span.isContentEditable) out.push('Enter did not start editing');
     span.textContent = 'Buy oat milk';
+    key(span, 'Enter', { isComposing: true }); // picking a word in an IME keyboard
+    if (!span.isContentEditable) out.push('IME Enter ended editing');
     key(span, 'Enter');
     if (S.todos[0].text !== 'Buy oat milk') out.push('not saved ' + S.todos[0].text);
     S.todos = was; save(); if (!on) setWidgetOn('todo', false); renderWidgets();
