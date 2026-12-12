@@ -3482,7 +3482,7 @@ async function sendFeedback() {
 }
 
 function exportSettings() {
-  const day = new Date().toISOString().slice(0, 10);
+  const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const file = { app: 'Glass Tab', version: hasChrome ? chrome.runtime.getManifest().version : '', saved: new Date().toISOString(), settings: S };
   const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
   h('a', { href: url, download: `glass-tab-settings-${day}.json` }).click();

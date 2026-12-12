@@ -242,6 +242,19 @@ try {
   })()`);
   check('greeting message, font, color and size', gr === '', gr);
 
+  // A backup made late in the evening is named with that day's date, not tomorrow's in UTC.
+  await c.send('Emulation.setTimezoneOverride', { timezoneId: 'America/Los_Angeles' }, sid);
+  const backupName = await evalIn(sid, `(() => {
+    const Real = Date, at = new Real(2026, 2, 10, 23, 30).getTime(), click = HTMLAnchorElement.prototype.click;
+    let name = '';
+    window.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [at])); } static now() { return at; } };
+    HTMLAnchorElement.prototype.click = function () { name = this.download; };
+    try { exportSettings(); } finally { window.Date = Real; HTMLAnchorElement.prototype.click = click; }
+    return name;
+  })()`);
+  await c.send('Emulation.setTimezoneOverride', { timezoneId: '' }, sid);
+  check('backup named with the local date', backupName === 'glass-tab-settings-2026-03-10.json', backupName);
+
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);
   await evalIn(fresh.sid, `localStorage.clear(); location.reload()`);
