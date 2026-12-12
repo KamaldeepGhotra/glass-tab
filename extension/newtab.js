@@ -2173,7 +2173,9 @@ function focusWidget(size) {
     less.disabled = S.focusMinutes <= FOCUS_LENGTHS[0];
     more.disabled = S.focusMinutes >= FOCUS_LENGTHS[FOCUS_LENGTHS.length - 1];
     start.textContent = focusState.endAt ? 'Pause' : 'Start';
-    count.textContent = `${focusState.done} ${focusState.done === 1 ? 'session' : 'sessions'} today`;
+    // A tab left open past midnight: yesterday's sessions don't count today.
+    const done = focusState.day === new Date().toDateString() ? focusState.done : 0;
+    count.textContent = `${done} ${done === 1 ? 'session' : 'sessions'} today`;
   };
   focusViews.add(draw);
   draw();

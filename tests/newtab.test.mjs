@@ -273,6 +273,17 @@ try {
   })()`);
   check('countdown whole weeks', / · 2 weeks$/.test(weeks), weeks);
 
+  // A tab left open past midnight starts the focus count again.
+  const focusCount = await evalIn(sid, `(() => {
+    const was = focusState, y = new Date(); y.setDate(y.getDate() - 1);
+    focusState = { ...freshFocus({}), day: y.toDateString(), done: 3 };
+    const el = focusWidget('M'); document.body.append(el); drawFocus();
+    const text = el.querySelector('.muted').textContent;
+    el.remove(); focusState = was; drawFocus();
+    return text;
+  })()`);
+  check('focus count starts again after midnight', focusCount === '0 sessions today', focusCount);
+
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);
   await evalIn(fresh.sid, `localStorage.clear(); location.reload()`);
