@@ -14,4 +14,5 @@ want('1.2.3', null); want('hello', null);
 const convert = new Function(`${src.slice(src.indexOf('const UNITS'), src.indexOf('function copy('))}; return convert;`)();
 const says = (q, text) => { const got = convert(q)?.text; const ok = got === text; if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} convert(${JSON.stringify(q)}) = ${got}${ok ? '' : ` (wanted ${text})`}`); };
 says('5 km in mi', '5 km = 3.10686 mi'); says('0.0001 km in m', '0.0001 km = 0.1 m'); says('1.23456 mi to ft', '1.23456 mi = 6,518.48 ft');
+says('2 tbsp in ml', '2 tbsp = 29.5735 ml'); says('3 teaspoons to tablespoons', '3 tsp = 1 tbsp');
 console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);
