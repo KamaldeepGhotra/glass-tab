@@ -305,6 +305,22 @@ try {
   await c.send('Emulation.setFocusEmulationEnabled', { enabled: false }, sid);
   check('to-do edits from the keyboard', todoKeys === '', todoKeys);
 
+  // With 24-hour time on, the weather's hours are 24-hour too.
+  const wxHours = await evalIn(sid, `(async () => {
+    const real = getWeather, was = { hour24: S.hour24, city: S.city };
+    S.hour24 = true; S.city = 'Somewhere';
+    const hours = Array.from({ length: 24 }, (_, i) => ({ t: \`2030-01-01T\${String(i).padStart(2, '0')}:00\`, temp: 5, code: 0, rain: 0 }));
+    const day = { t: '2030-01-01', max: 6, min: 1, code: 0, rain: 0 };
+    getWeather = async () => ({ place: 'Somewhere', temp: 5, code: 0, isDay: 1, label: 'Clear', feels: 3, humidity: 50, wind: 10, windUnit: 'km/h',
+      hours, days: [day, day, day, day, day], stale: new Date(2030, 0, 1, 15, 5).getTime() });
+    try {
+      const el = weatherWidget('L');
+      await new Promise((r) => setTimeout(r, 50));
+      return [el.querySelector('.wx-hours span').textContent, el.querySelector('.wx-note').textContent].join(' | ');
+    } finally { getWeather = real; Object.assign(S, was); }
+  })()`);
+  check('weather hours follow 24-hour time', wxHours === '00 | Offline · as of 15:05', wxHours);
+
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);
   await evalIn(fresh.sid, `localStorage.clear(); location.reload()`);

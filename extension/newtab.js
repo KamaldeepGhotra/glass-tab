@@ -1635,10 +1635,10 @@ function weatherWidget(size) {
       .then((d) => {
         const deg = (t) => `${Math.round(t)}°`;
         const day = (t, i) => (i === 0 ? 'Today' : new Date(`${t}T12:00`).toLocaleDateString(undefined, { weekday: 'short' }));
-        const hourAt = (t) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric' });
+        const hourAt = (t) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', hour12: !S.hour24 });
         // Old weather (offline) says how old it is. Otherwise, warn about rain coming soon.
         const wet = d.hours.slice(0, 12).find((x) => x.rain >= 50);
-        const heads = d.stale ? `Offline · as of ${new Date(d.stale).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+        const heads = d.stale ? `Offline · as of ${new Date(d.stale).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: !S.hour24 })}`
           : wet && d.hours[0].rain < 50 && size !== 'S' ? `Rain likely around ${hourAt(wet.t)}` : '';
         const now = h('div', {},
           h('div', { class: 'wx-temp' }, deg(d.temp)),
