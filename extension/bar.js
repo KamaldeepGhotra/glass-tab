@@ -266,6 +266,9 @@
 
   input.addEventListener('input', update);
   function onKey(e) {
+    // Enter or Escape while picking a word in a Japanese, Chinese or Korean keyboard
+    // belongs to the keyboard, not the bar.
+    if (e.isComposing) return;
     if (e.key === 'Escape') { e.preventDefault(); close(); }
     else if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); sel = (sel + 1) % items.length; render(); }
     else if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); sel = (sel - 1 + items.length) % items.length; render(); }

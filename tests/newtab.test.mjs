@@ -24,6 +24,11 @@ try {
   await evalIn(sid, `toggleGlassBar(); 1`);
   await sleep(800);
   check('bar opens on the new tab', await evalIn(sid, `getComputedStyle(document.querySelector('glass-bar-host')).display !== 'none'`));
+  // Enter that picks a word in a Japanese or Chinese keyboard (IME) mustn't search yet.
+  await c.send('Input.insertText', { text: 'とうきょう' }, sid);
+  await evalIn(sid, `document.querySelector('glass-bar-host').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, composed: true })); 1`);
+  await sleep(300);
+  check('bar Enter waits for IME', await evalIn(sid, `location.pathname.endsWith('newtab.html') && getComputedStyle(document.querySelector('glass-bar-host')).display !== 'none'`));
   await evalIn(sid, `window.__glassBar.toggle(); 1`);
   await sleep(300);
   check('bar closes on toggle', await evalIn(sid, `getComputedStyle(document.querySelector('glass-bar-host')).display === 'none'`));
