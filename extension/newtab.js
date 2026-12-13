@@ -3082,6 +3082,11 @@ if (hasChrome) chrome.runtime.onMessage.addListener(async (msg) => {
   if (msg.type !== 'open-bar' || (await chrome.tabs.getCurrent())?.id !== msg.tabId) return;
   toggleGlassBar();
 });
+// Opened by the shortcut on a page where Chrome doesn't allow the bar (see background.js).
+if (location.hash === '#bar') {
+  history.replaceState(null, '', location.pathname);
+  toggleGlassBar();
+}
 
 // ---------- settings panel ----------
 // Opens Customize on one group, with a field in it focused.

@@ -27,7 +27,8 @@ If the dashboard says it can't submit, click **Why can't I submit?** at the top.
 **Current version:** 1.1.7, zip `store/glass-tab-1.1.7.zip`.
 **Since the last listing update (1.1.6):** greeting options: the message (Good morning, Hello,
 your own words and more), font and color. Fixed: the Weather wallpaper switched to another
-wallpaper by itself after every new tab.
+wallpaper by itself after every new tab. Fixed: the search bar shortcut did nothing on pages
+that were still loading or showing a dialog, and on Chrome's own pages (there it now opens on a new tab).
 **Description:** paste the whole block again (greeting options).
 **Privacy:** nothing to change. No new permissions and no new install warning.
 **Screenshots:** the five in `store/` were taken for 1.0.7 and are already uploaded; nothing to change.

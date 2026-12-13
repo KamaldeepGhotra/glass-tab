@@ -48,15 +48,24 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
 // only into the tab you're on. No "read all websites" permission is needed.
 async function openBar(tab) {
   if (!tab?.id) return;
-  if (tab.url === 'chrome://newtab/' || tab.url?.startsWith(chrome.runtime.getURL(''))) {
-    chrome.runtime.sendMessage({ type: 'open-bar', tabId: tab.id }).catch(() => {});
-    return;
+  const url = tab.url || tab.pendingUrl || '';
+  if (url === 'chrome://newtab/' || url.startsWith(chrome.runtime.getURL(''))) {
+    // A new tab that is still loading isn't listening yet, so keep trying for a moment.
+    for (let i = 0; i < 20; i++) {
+      try { await chrome.tabs.sendMessage(tab.id, { type: 'open-bar', tabId: tab.id }); return; } catch {}
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  } else {
+    try {
+      // Immediately: by default Chrome waits for the page to load, which on a slow page
+      // looks like the shortcut did nothing.
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['bar.js'], injectImmediately: true });
+      return;
+    } catch {}
   }
-  try {
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['bar.js'] });
-  } catch {
-    // Chrome blocks scripts on chrome:// pages and the Web Store. Nothing to do there.
-  }
+  // Chrome blocks scripts on its own pages, the Web Store and error pages: open the bar
+  // on a new tab beside this one instead.
+  chrome.tabs.create({ url: 'newtab.html#bar', index: tab.index + 1, windowId: tab.windowId });
 }
 chrome.commands.onCommand.addListener((command, tab) => { if (command === 'open-glass-bar') openBar(tab); });
 chrome.action.onClicked.addListener(openBar);

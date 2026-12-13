@@ -6,12 +6,16 @@
   document.querySelectorAll('glass-bar-host').forEach((old) => old.remove());
 
   const host = document.createElement('glass-bar-host');
-  host.style.cssText = 'all: initial; position: fixed; inset: 0; z-index: 2147483647; display: none;';
+  host.style.cssText = 'all: initial; position: fixed; z-index: 2147483647; display: none;';
   const root = host.attachShadow({ mode: 'closed' });
   root.innerHTML = `
 <style>
   :host { all: initial; }
   * { box-sizing: border-box; }
+  /* A modal dialog, so the bar shows above (and can be typed in over) a page's own
+     open dialogs and full-screen video. */
+  .wrap { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; overflow: visible; }
+  .wrap::backdrop { background: none; }
   .scrim { position: fixed; inset: 0; }
   .bar {
     position: fixed; left: 50%; top: 18vh; transform: translateX(-50%);
@@ -52,23 +56,22 @@
     <feDisplacementMap in="SourceGraphic" in2="soft" scale="60" xChannelSelector="R" yChannelSelector="G"/>
   </filter>
 </svg>
-<div class="wrap">
+<dialog class="wrap" aria-label="Glass search">
   <div class="scrim"></div>
-  <div class="bar" role="dialog" aria-label="Glass search">
+  <div class="bar">
     <div class="row">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <input placeholder="Search, type a URL, or find a tab" autocomplete="off" spellcheck="false" aria-label="Search">
     </div>
     <ul role="listbox"></ul>
   </div>
-</div>`;
+</dialog>`;
 
   const wrap = root.querySelector('.wrap');
   const input = root.querySelector('input');
   const list = root.querySelector('ul');
   let items = [];
   let sel = 0;
-  let lastFocus = null;
 
   const SEARCH_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   const LINK_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>';
@@ -248,10 +251,11 @@
       ? (light ? 'rgba(250,250,252,.97)' : 'rgba(30,32,44,.97)')
       : (light ? `rgba(255,255,255,${0.3 + tint})` : `rgba(255,255,255,${tint})`);
     wrap.style.setProperty('--glass', glass);
-    lastFocus = document.activeElement;
     // Some sites rebuild the whole page and drop the bar with it.
     if (!host.isConnected) document.documentElement.append(host);
     host.style.display = 'block';
+    if (wrap.open) wrap.close(); // still marked open if the page dropped it while showing
+    wrap.showModal();
     input.value = '';
     items = [];
     render();
@@ -259,11 +263,11 @@
   }
 
   function close() {
+    wrap.close(); // also puts focus back where it was
     host.style.display = 'none';
-    if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
 
-  function toggle() { host.style.display === 'none' ? open() : close(); }
+  function toggle() { host.isConnected && wrap.open ? close() : open(); }
 
   input.addEventListener('input', update);
   function onKey(e) {
