@@ -369,6 +369,25 @@ try {
   })()`);
   check('Weather wallpaper follows sunset', sunset === 'night sun', sunset);
 
+  // Dropping a photo on the page makes it the wallpaper, with Undo.
+  const dropped = await evalIn(sid, `(async () => {
+    const was = [S.wallpaper, S.wallpaperLight];
+    const cv = Object.assign(document.createElement('canvas'), { width: 40, height: 30 });
+    const g = cv.getContext('2d'); g.fillStyle = '#c04020'; g.fillRect(0, 0, 40, 30);
+    const file = new File([await new Promise((r) => cv.toBlob(r, 'image/png'))], 'trip.png', { type: 'image/png' });
+    const drop = (f) => { const dt = new DataTransfer(); dt.items.add(f); const e = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e.defaultPrevented; };
+    const wait = (f) => new Promise((r) => { const t = setInterval(() => { if (f()) { clearInterval(t); r(true); } }, 50); setTimeout(() => { clearInterval(t); r(false); }, 4000); });
+    const out = [];
+    out.push(drop(file) && await wait(() => S.wallpaper === 'photo' && S.wallpaperLight === 'photo' && !!photoData));
+    out.push(!document.querySelector('#toast').hidden && !document.querySelector('#toastUndo').hidden);
+    document.querySelector('#toastUndo').click();
+    out.push(await wait(() => S.wallpaper === was[0] && S.wallpaperLight === was[1] && !photoData));
+    out.push(drop(new File(['hi'], 'notes.txt', { type: 'text/plain' })) && S.wallpaper === was[0] && /photo/.test(document.querySelector('#toastText').textContent));
+    closeToast();
+    return out.join(' ');
+  })()`);
+  check('dropping a photo sets the wallpaper', dropped === 'true true true true', dropped);
+
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);
   await evalIn(fresh.sid, `localStorage.clear(); location.reload()`);

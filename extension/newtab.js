@@ -3406,24 +3406,46 @@ async function setPhoto(next, data) {
 }
 function buildPhotoSettings() {
   $('#photoPick').addEventListener('click', () => $('#photoFile').click());
-  $('#photoFile').addEventListener('change', async (e) => {
+  $('#photoFile').addEventListener('change', (e) => {
     const file = e.target.files[0];
     e.target.value = '';
-    if (!file) return;
-    const note = $('#photoNote');
-    note.textContent = 'Getting it ready…';
-    try {
-      const { data, meta } = await readPhoto(file);
-      await setPhoto(meta, data);
-      // A new photo shows in both light and dark mode; pick another wallpaper per mode any time.
-      S.wallpaper = S.wallpaperLight = 'photo';
-      note.textContent = 'Your photo is the wallpaper now. It stays on this computer.';
+    if (file) usePhoto(file);
+  });
+  // A photo dropped anywhere on the page becomes the wallpaper too. Any other file is
+  // stopped, so Chrome doesn't leave the new tab to open it.
+  document.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+  document.addEventListener('drop', (e) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    const file = [...e.dataTransfer.files].find((f) => f.type.startsWith('image/'));
+    if (file) usePhoto(file, true);
+    else toast('Drop a photo to make it your wallpaper.');
+  });
+}
+// A new photo shows in both light and dark mode; pick another wallpaper per mode any time.
+// Dropped on the page, it says so with Undo, since Customize (and its note) isn't open.
+async function usePhoto(file, dropped = false) {
+  const note = $('#photoNote');
+  const was = { photo, photoData, wallpaper: S.wallpaper, wallpaperLight: S.wallpaperLight };
+  note.textContent = 'Getting it ready…';
+  try {
+    const { data, meta } = await readPhoto(file);
+    await setPhoto(meta, data);
+    S.wallpaper = S.wallpaperLight = 'photo';
+    note.textContent = 'Your photo is the wallpaper now. It stays on this computer.';
+    swatchMode = '';
+    update();
+    if (dropped) toast('Your photo is the wallpaper now', async () => {
+      await setPhoto(was.photo, was.photoData);
+      Object.assign(S, { wallpaper: was.wallpaper, wallpaperLight: was.wallpaperLight });
+      note.textContent = '';
       swatchMode = '';
       update();
-    } catch {
-      note.textContent = "Glass Tab couldn't open that file. Try a JPEG or PNG photo.";
-    }
-  });
+    });
+  } catch {
+    note.textContent = "Glass Tab couldn't open that file. Try a JPEG or PNG photo.";
+    if (dropped) toast(note.textContent);
+  }
 }
 // The × on your photo in the wallpaper picker. Built-in wallpapers have none.
 async function removePhoto() {
