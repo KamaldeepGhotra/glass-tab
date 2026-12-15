@@ -1473,6 +1473,7 @@ function tick() {
   refreshWidgets(false);
   drawClocks();
   if (S.wpAuto === 'daily' && dayNumber() !== lookDay) { applyLook(); syncPanel(); }
+  followSun();
   if (skyShown() && !document.hidden && Date.now() - wxCheckedAt > 15 * 60e3) checkWeatherWallpaper();
   setTimeout(tick, 1000 - (Date.now() % 1000));
 }
@@ -1564,12 +1565,22 @@ async function refreshCoords() {
 // Every weather load also keeps the weather wallpaper up to date.
 async function getWeather() {
   const data = await loadWeather();
-  if (data.code !== wx?.code || data.isDay !== wx?.day) {
-    wx = { code: data.code, day: data.isDay };
+  if (data.code !== wx?.code || data.isDay !== wx?.day || JSON.stringify(data.sun) !== JSON.stringify(wx?.sun)) {
+    wx = { code: data.code, day: data.isDay, sun: data.sun };
     try { localStorage.setItem('glassTabWx', JSON.stringify(wx)); } catch {}
     if (skyShown()) { applyLook(); syncPanel(); }
   }
   return data;
+}
+// Between weather checks, day turns to night at sunset there (and back at sunrise), so
+// the Weather wallpaper doesn't wait up to the next check to change.
+function followSun() {
+  if (!wx?.sun?.length || !skyShown()) return;
+  const now = Date.now(), day = wx.sun.some(([rise, set]) => now >= rise && now < set) ? 1 : 0;
+  if (day === wx.day) return;
+  wx = { ...wx, day };
+  try { localStorage.setItem('glassTabWx', JSON.stringify(wx)); } catch {}
+  applyLook(); syncPanel();
 }
 const skyShown = () => S.wallpaper === 'sky' || S.wallpaperLight === 'sky';
 // With the Weather wallpaper picked, the weather is checked even without the Weather widget.
@@ -1584,7 +1595,7 @@ async function loadWeather() {
     const cached = await cacheGet('weather');
     if (!cached || Date.now() - cached.at > 30 * 60e3 || !S.coordsName) await refreshCoords();
   }
-  const key = `v7|${here ? `${S.coords.lat.toFixed(2)},${S.coords.lon.toFixed(2)},${S.coordsName}` : S.city}|${S.units}`;
+  const key = `v8|${here ? `${S.coords.lat.toFixed(2)},${S.coords.lon.toFixed(2)},${S.coordsName}` : S.city}|${S.units}`;
   const cached = await cacheGet('weather');
   if (cached && cached.key === key && Date.now() - cached.at < 30 * 60e3) return cached.data;
 
@@ -1600,7 +1611,7 @@ async function loadWeather() {
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
       + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day'
       + '&hourly=temperature_2m,weather_code,precipitation_probability,is_day&forecast_hours=25'
-      + `&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&timezone=auto&forecast_days=5${unit}`);
+      + `&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset&timezone=auto&forecast_days=5${unit}`);
     if (!r.ok) throw new Error(`Weather ${r.status}`);
     j = await r.json();
   } catch (err) {
@@ -1621,6 +1632,9 @@ async function loadWeather() {
     windUnit: S.units === 'f' ? 'mph' : 'km/h',
     // Each hour's real moment too (its time is the city's clock), to skip hours gone by.
     hours: j.hourly.time.slice(1).map((t, i) => ({ t, at: Date.parse(`${t}Z`) - j.utc_offset_seconds * 1000, temp: j.hourly.temperature_2m[i + 1], code: j.hourly.weather_code[i + 1], rain: j.hourly.precipitation_probability?.[i + 1], day: j.hourly.is_day?.[i + 1] })),
+    // Sunrise and sunset as real moments, for the Weather wallpaper (none near the poles).
+    sun: j.daily.time.map((t, i) => [j.daily.sunrise?.[i], j.daily.sunset?.[i]].map((x) => Date.parse(`${x}Z`) - j.utc_offset_seconds * 1000))
+      .filter(([rise, set]) => rise < set),
     days: j.daily.time.map((t, i) => ({ t, max: j.daily.temperature_2m_max[i], min: j.daily.temperature_2m_min[i], code: j.daily.weather_code[i], rain: j.daily.precipitation_probability_max?.[i] })),
   };
   cacheSet('weather', { key, at: Date.now(), data });

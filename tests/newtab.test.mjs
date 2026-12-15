@@ -354,6 +354,21 @@ try {
   })()`);
   check('offline weather skips past hours', pastHours === '1° 2°', pastHours);
 
+  // The Weather wallpaper turns to night at sunset there, between weather checks.
+  const sunset = await evalIn(sid, `(() => {
+    const was = { wallpaper: S.wallpaper, city: S.city, wx };
+    S.wallpaper = 'sky'; S.city = 'Somewhere';
+    wx = { code: 0, day: 1, sun: [[Date.now() - 8 * 3600e3, Date.now() - 1000], [Date.now() + 16 * 3600e3, Date.now() + 24 * 3600e3]] };
+    try {
+      followSun();
+      const after = presetFor('dark').wx;
+      wx.sun[0][1] = Date.now() + 3600e3;
+      followSun();
+      return [after, presetFor('dark').wx].join(' ');
+    } finally { wx = was.wx; S.wallpaper = was.wallpaper; S.city = was.city; applyLook(); }
+  })()`);
+  check('Weather wallpaper follows sunset', sunset === 'night sun', sunset);
+
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);
   await evalIn(fresh.sid, `localStorage.clear(); location.reload()`);
