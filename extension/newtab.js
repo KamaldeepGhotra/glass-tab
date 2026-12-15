@@ -1584,7 +1584,7 @@ async function loadWeather() {
     const cached = await cacheGet('weather');
     if (!cached || Date.now() - cached.at > 30 * 60e3 || !S.coordsName) await refreshCoords();
   }
-  const key = `v6|${here ? `${S.coords.lat.toFixed(2)},${S.coords.lon.toFixed(2)},${S.coordsName}` : S.city}|${S.units}`;
+  const key = `v7|${here ? `${S.coords.lat.toFixed(2)},${S.coords.lon.toFixed(2)},${S.coordsName}` : S.city}|${S.units}`;
   const cached = await cacheGet('weather');
   if (cached && cached.key === key && Date.now() - cached.at < 30 * 60e3) return cached.data;
 
@@ -1619,7 +1619,8 @@ async function loadWeather() {
     humidity: c.relative_humidity_2m,
     wind: c.wind_speed_10m,
     windUnit: S.units === 'f' ? 'mph' : 'km/h',
-    hours: j.hourly.time.slice(1).map((t, i) => ({ t, temp: j.hourly.temperature_2m[i + 1], code: j.hourly.weather_code[i + 1], rain: j.hourly.precipitation_probability?.[i + 1], day: j.hourly.is_day?.[i + 1] })),
+    // Each hour's real moment too (its time is the city's clock), to skip hours gone by.
+    hours: j.hourly.time.slice(1).map((t, i) => ({ t, at: Date.parse(`${t}Z`) - j.utc_offset_seconds * 1000, temp: j.hourly.temperature_2m[i + 1], code: j.hourly.weather_code[i + 1], rain: j.hourly.precipitation_probability?.[i + 1], day: j.hourly.is_day?.[i + 1] })),
     days: j.daily.time.map((t, i) => ({ t, max: j.daily.temperature_2m_max[i], min: j.daily.temperature_2m_min[i], code: j.daily.weather_code[i], rain: j.daily.precipitation_probability_max?.[i] })),
   };
   cacheSet('weather', { key, at: Date.now(), data });
@@ -1639,9 +1640,11 @@ function weatherWidget(size) {
         const day = (t, i) => (i === 0 ? 'Today' : new Date(`${t}T12:00`).toLocaleDateString(undefined, { weekday: 'short' }));
         const hourAt = (t) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', hour12: !S.hour24 });
         // Old weather (offline) says how old it is. Otherwise, warn about rain coming soon.
-        const wet = d.hours.slice(0, 12).find((x) => x.rain >= 50);
+        // Weather kept from earlier (offline) can start hours ago: show only hours to come.
+        const next = d.hours.filter((x) => !x.at || x.at > Date.now());
+        const wet = next.slice(0, 12).find((x) => x.rain >= 50);
         const heads = d.stale ? `Offline · as of ${new Date(d.stale).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: !S.hour24 })}`
-          : wet && d.hours[0].rain < 50 && size !== 'S' ? `Rain likely around ${hourAt(wet.t)}` : '';
+          : wet && next[0].rain < 50 && size !== 'S' ? `Rain likely around ${hourAt(wet.t)}` : '';
         const now = h('div', {},
           h('div', { class: 'wx-temp' }, deg(d.temp)),
           h('div', {}, d.label),
@@ -1654,7 +1657,7 @@ function weatherWidget(size) {
           return;
         }
         // Large: current details, the next 24 hours (scroll sideways) and five days.
-        const hours = h('div', { class: 'wx-strip wx-hours', 'aria-label': 'Next 24 hours' }, ...d.hours.map((x) => h('div', {},
+        const hours = h('div', { class: 'wx-strip wx-hours', 'aria-label': 'Next 24 hours' }, ...next.map((x) => h('div', {},
           h('span', { class: 'muted' }, hourAt(x.t)), h('b', {}, wxIcon(x.code, x.day === 0)), h('span', {}, deg(x.temp)),
           h('span', { class: 'wx-rain' }, x.rain >= 20 ? `${x.rain}%` : ''))));
         // A mouse wheel scrolls the hours sideways.

@@ -339,6 +339,21 @@ try {
   })()`);
   check('clear night hours show a moon', nightIcons === '☾︎☀︎☾︎', nightIcons);
 
+  // Older weather (offline) skips hours that have already gone by.
+  const pastHours = await evalIn(sid, `(async () => {
+    const real = getWeather, was = { city: S.city };
+    S.city = 'Somewhere';
+    const hours = [-3, -2, -1, 1, 2].map((n) => ({ t: '2030-01-01T00:00', at: Date.now() + n * 3600e3, temp: n, code: 3, rain: n === -1 ? 90 : 0, day: 1 }));
+    const d = { t: '2030-01-01', max: 6, min: 1, code: 0, rain: 0 };
+    getWeather = async () => ({ place: 'Somewhere', temp: 5, code: 3, isDay: 1, label: 'Cloudy', feels: 3, humidity: 50, wind: 10, windUnit: 'km/h', hours, days: [d, d, d, d, d], stale: Date.now() - 4 * 3600e3 });
+    try {
+      const el = weatherWidget('L');
+      await new Promise((r) => setTimeout(r, 50));
+      return [...el.querySelectorAll('.wx-hours div')].map((x) => x.children[2].textContent).join(' ');
+    } finally { getWeather = real; Object.assign(S, was); }
+  })()`);
+  check('offline weather skips past hours', pastHours === '1° 2°', pastHours);
+
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);
   await evalIn(fresh.sid, `localStorage.clear(); location.reload()`);
