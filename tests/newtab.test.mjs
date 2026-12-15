@@ -321,6 +321,9 @@ try {
   })()`);
   check('weather hours follow 24-hour time', wxHours === '00 | Offline · as of 15:05', wxHours);
 
+  // "Mainly clear" (code 1) reads and looks clear, as the Weather wallpaper draws it.
+  check('mainly clear is called clear', await evalIn(sid, `wxLabel(1) === 'Mostly clear' && wxIcon(1) === wxIcon(0) && wxLabel(2) === 'Partly cloudy'`));
+
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);
   await evalIn(fresh.sid, `localStorage.clear(); location.reload()`);

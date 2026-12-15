@@ -1480,8 +1480,8 @@ function tick() {
 // ---------- widgets ----------
 // Simple text symbols (not emoji), so they take the widget's color like the text does.
 function wxIcon(code) {
-  if (code === 0) return '☀\uFE0E';
-  if (code <= 2) return '⛅\uFE0E';
+  if (code <= 1) return '☀\uFE0E';
+  if (code === 2) return '⛅\uFE0E';
   if (code <= 48) return '☁\uFE0E';
   if (code <= 67 || (code >= 80 && code <= 82)) return '☂\uFE0E';
   if (code <= 86) return '❄\uFE0E';
@@ -1489,7 +1489,8 @@ function wxIcon(code) {
 }
 function wxLabel(code) {
   if (code === 0) return 'Clear';
-  if (code <= 2) return 'Partly cloudy';
+  if (code === 1) return 'Mostly clear';
+  if (code === 2) return 'Partly cloudy';
   if (code === 3) return 'Cloudy';
   if (code <= 48) return 'Fog';
   if (code <= 67) return 'Rain';
