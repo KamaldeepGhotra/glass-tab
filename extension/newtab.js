@@ -1479,8 +1479,9 @@ function tick() {
 
 // ---------- widgets ----------
 // Simple text symbols (not emoji), so they take the widget's color like the text does.
-function wxIcon(code) {
-  if (code <= 1) return '☀\uFE0E';
+// A clear hour at night gets the moon.
+function wxIcon(code, night = false) {
+  if (code <= 1) return night ? '☾\uFE0E' : '☀\uFE0E';
   if (code === 2) return '⛅\uFE0E';
   if (code <= 48) return '☁\uFE0E';
   if (code <= 67 || (code >= 80 && code <= 82)) return '☂\uFE0E';
@@ -1583,7 +1584,7 @@ async function loadWeather() {
     const cached = await cacheGet('weather');
     if (!cached || Date.now() - cached.at > 30 * 60e3 || !S.coordsName) await refreshCoords();
   }
-  const key = `v5|${here ? `${S.coords.lat.toFixed(2)},${S.coords.lon.toFixed(2)},${S.coordsName}` : S.city}|${S.units}`;
+  const key = `v6|${here ? `${S.coords.lat.toFixed(2)},${S.coords.lon.toFixed(2)},${S.coordsName}` : S.city}|${S.units}`;
   const cached = await cacheGet('weather');
   if (cached && cached.key === key && Date.now() - cached.at < 30 * 60e3) return cached.data;
 
@@ -1598,7 +1599,7 @@ async function loadWeather() {
     const unit = S.units === 'f' ? '&temperature_unit=fahrenheit&wind_speed_unit=mph' : '';
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
       + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day'
-      + '&hourly=temperature_2m,weather_code,precipitation_probability&forecast_hours=25'
+      + '&hourly=temperature_2m,weather_code,precipitation_probability,is_day&forecast_hours=25'
       + `&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&timezone=auto&forecast_days=5${unit}`);
     if (!r.ok) throw new Error(`Weather ${r.status}`);
     j = await r.json();
@@ -1618,7 +1619,7 @@ async function loadWeather() {
     humidity: c.relative_humidity_2m,
     wind: c.wind_speed_10m,
     windUnit: S.units === 'f' ? 'mph' : 'km/h',
-    hours: j.hourly.time.slice(1).map((t, i) => ({ t, temp: j.hourly.temperature_2m[i + 1], code: j.hourly.weather_code[i + 1], rain: j.hourly.precipitation_probability?.[i + 1] })),
+    hours: j.hourly.time.slice(1).map((t, i) => ({ t, temp: j.hourly.temperature_2m[i + 1], code: j.hourly.weather_code[i + 1], rain: j.hourly.precipitation_probability?.[i + 1], day: j.hourly.is_day?.[i + 1] })),
     days: j.daily.time.map((t, i) => ({ t, max: j.daily.temperature_2m_max[i], min: j.daily.temperature_2m_min[i], code: j.daily.weather_code[i], rain: j.daily.precipitation_probability_max?.[i] })),
   };
   cacheSet('weather', { key, at: Date.now(), data });
@@ -1654,7 +1655,7 @@ function weatherWidget(size) {
         }
         // Large: current details, the next 24 hours (scroll sideways) and five days.
         const hours = h('div', { class: 'wx-strip wx-hours', 'aria-label': 'Next 24 hours' }, ...d.hours.map((x) => h('div', {},
-          h('span', { class: 'muted' }, hourAt(x.t)), h('b', {}, wxIcon(x.code)), h('span', {}, deg(x.temp)),
+          h('span', { class: 'muted' }, hourAt(x.t)), h('b', {}, wxIcon(x.code, x.day === 0)), h('span', {}, deg(x.temp)),
           h('span', { class: 'wx-rain' }, x.rain >= 20 ? `${x.rain}%` : ''))));
         // A mouse wheel scrolls the hours sideways.
         hours.addEventListener('wheel', (e) => {

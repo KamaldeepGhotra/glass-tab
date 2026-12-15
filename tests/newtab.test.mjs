@@ -324,6 +324,21 @@ try {
   // "Mainly clear" (code 1) reads and looks clear, as the Weather wallpaper draws it.
   check('mainly clear is called clear', await evalIn(sid, `wxLabel(1) === 'Mostly clear' && wxIcon(1) === wxIcon(0) && wxLabel(2) === 'Partly cloudy'`));
 
+  // Clear hours at night show a moon, not the sun.
+  const nightIcons = await evalIn(sid, `(async () => {
+    const real = getWeather, was = { city: S.city };
+    S.city = 'Somewhere';
+    const hours = [0, 1, 0].map((day, i) => ({ t: \`2030-01-01T0\${i}:00\`, temp: 5, code: 0, rain: 0, day }));
+    const d = { t: '2030-01-01', max: 6, min: 1, code: 0, rain: 0 };
+    getWeather = async () => ({ place: 'Somewhere', temp: 5, code: 0, isDay: 0, label: 'Clear', feels: 3, humidity: 50, wind: 10, windUnit: 'km/h', hours, days: [d, d, d, d, d] });
+    try {
+      const el = weatherWidget('L');
+      await new Promise((r) => setTimeout(r, 50));
+      return [...el.querySelectorAll('.wx-hours b')].map((b) => b.textContent).join('');
+    } finally { getWeather = real; Object.assign(S, was); }
+  })()`);
+  check('clear night hours show a moon', nightIcons === '☾︎☀︎☾︎', nightIcons);
+
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);
   await evalIn(fresh.sid, `localStorage.clear(); location.reload()`);
