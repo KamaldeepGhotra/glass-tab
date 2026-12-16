@@ -102,7 +102,8 @@ html { background: var(--base); }
 main { zoom: var(--ui-scale, 1); height: 100%; display: flex; flex-direction: column; align-items: center; padding-top: calc(10vh / var(--ui-scale, 1)); overflow: auto; }
 #greeting { font-family: var(--greeting-font, inherit); font-size: var(--greeting-size, 22px); font-weight: var(--greeting-weight, 500); color: var(--greeting-color, currentColor); opacity: .9; margin-bottom: 2px; }
 #greeting:empty, #greetingTextRow[hidden] { display: none; }
-#date { font-size: 18px; font-weight: 500; opacity: .8; }
+/* The date reads as part of the greeting: same font, weight and color, a little smaller. */
+#date { font-family: var(--greeting-font, inherit); font-size: calc(var(--greeting-size, 22px) * 18 / 22); font-weight: var(--greeting-weight, 500); color: var(--greeting-color, currentColor); opacity: .8; }
 
 /* Clock */
 #clock {

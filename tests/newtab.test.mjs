@@ -388,6 +388,17 @@ try {
   })()`);
   check('dropping a photo sets the wallpaper', dropped === 'true true true true', dropped);
 
+  // The date under the greeting is styled with it: font, color and size.
+  const dateStyle = await evalIn(sid, `(() => {
+    const was = { greetingFont: S.greetingFont, greetingColor: S.greetingColor, greetingSize: S.greetingSize, appearance: S.appearance };
+    Object.assign(S, { greetingFont: 'soft', greetingColor: '#ff8800', greetingSize: 40, appearance: 'dark' }); applyLook();
+    const g = getComputedStyle(document.querySelector('#greeting')), d = getComputedStyle(document.querySelector('#date'));
+    const out = [d.fontFamily === g.fontFamily, d.color === g.color, Math.round(parseFloat(d.fontSize)) === Math.round(40 * 18 / 22)].join(' ');
+    Object.assign(S, was); applyLook();
+    return out;
+  })()`);
+  check('date follows the greeting style', dateStyle === 'true true true', dateStyle);
+
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);
   await evalIn(fresh.sid, `localStorage.clear(); location.reload()`);
