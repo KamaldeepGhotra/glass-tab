@@ -3097,6 +3097,11 @@ function toggleGlassBar() {
   if (window.__glassBar) window.__glassBar.toggle();
   else document.head.append(Object.assign(document.createElement('script'), { src: 'bar.js' }));
 }
+// Opens it on its tutorial.
+function openBarTips() {
+  if (window.__glassBar) window.__glassBar.learn();
+  else document.head.append(Object.assign(document.createElement('script'), { src: 'bar.js', onload: () => window.__glassBar.learn() }));
+}
 if (hasChrome) chrome.runtime.onMessage.addListener(async (msg) => {
   if (msg.type !== 'open-bar' || (await chrome.tabs.getCurrent())?.id !== msg.tabId) return;
   toggleGlassBar();
@@ -3918,6 +3923,9 @@ const TOUR_SETUP = {
     } }, on ? 'Glass tiles' : 'See-through');
     return [h('div', { class: 'chips' }, pick(true), pick(false))];
   },
+  bar() {
+    return [h('button', { class: 'chip', onclick: openBarTips }, 'Try the search bar')];
+  },
   google() {
     const status = h('div', { class: 'muted tour-status' });
     const btn = h('button', { class: 'chip primary', onclick: async () => {
@@ -3941,7 +3949,7 @@ const TOUR = [
   { el: widgetEl('pinned'), when: () => placed('pinned'), title: 'Pinned sites', text: 'Add site keeps a site of your choice here. Hover over one and click × to remove it.' },
   { el: '#widgets', title: 'Tiles or see-through', text: 'Widgets can sit on glass tiles, or right on the wallpaper. Try both and keep the one you like. You can switch any time in Customize › Glass.', setup: 'tiles' },
   { el: '#widgets', title: 'Move and resize', text: 'Press and hold any widget to move it. While editing, the S, M and L buttons change its size and × removes it. Removed something by mistake? Undo shows for a few seconds.' },
-  { el: '#search', title: 'Search', text: `Search Google or type a website here. Press / to jump here. On any other site, press ${SHORTCUT} to bring up the same glass search bar.` },
+  { el: '#search', title: 'Search', text: `Search Google or type a website here. Press / to jump here. On any other site, press ${SHORTCUT} to bring up a glass search bar that also finds your tabs, does math and more.`, setup: 'bar' },
   { el: '#gear', title: 'Customize', text: 'This round button in the corner opens Customize: wallpapers (or your own photo), light or dark, motion, glass, the clock, widgets and more. The box at the top finds any setting.' },
   { when: () => !googleOn && ggState !== 'off', title: 'Make Google glass too', get text() { return GG_PITCH(); }, setup: 'google' },
   { el: '#gear', title: 'A seamless top bar', text: "If the top of the page doesn't blend into Chrome's top bar, open Customize and change Top bar under Chrome and Google: Chrome's own if you have no theme, Glass Tab theme if you added ours." },
@@ -3951,6 +3959,7 @@ const TOUR = [
 // What's new: one quiet line after an update, offered once to people who already took the
 // setup tour. Raise NEWS_ID (and change the line in newtab.html) when there's something new.
 const NEWS_ID = '1.1.7';
+$('#newsShortcut').textContent = SHORTCUT;
 let activeTour = TOUR;
 const tourSteps = () => activeTour.filter((s) => !s.when || s.when());
 let tourStep = -1;
@@ -4047,7 +4056,7 @@ function closeNews() {
 }
 $('#newsTipLook').addEventListener('click', () => {
   closeNews();
-  openPanelAt('greeting', '#greetingStyles button');
+  openBarTips();
 });
 $('#newsTipKeep').addEventListener('click', closeNews);
 $('#newsTipClose').addEventListener('click', closeNews);

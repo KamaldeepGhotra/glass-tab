@@ -17,8 +17,8 @@ try {
   await evalIn(sid, `document.querySelector('#newsTipLook').click()`);
   await sleep(500);
   check('news button closes and is remembered', await evalIn(sid, `document.querySelector('#newsTip').hidden && localStorage.getItem('glassTabNews') === NEWS_ID`));
-  check('news button opens greeting settings', await evalIn(sid, `!document.querySelector('#panel').hidden && document.querySelector('#panel .group[data-group="greeting"]').open`));
-  await evalIn(sid, `setPanel(false); 1`);
+  check('news button opens the search bar', await until(sid, `document.querySelector('glass-bar-host')?.style.display === 'block'`));
+  await evalIn(sid, `window.__glassBar.toggle(); 1`);
 
   // The glass bar on the new tab.
   await evalIn(sid, `toggleGlassBar(); 1`);

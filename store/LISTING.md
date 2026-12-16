@@ -25,12 +25,18 @@ Dashboard: <https://chrome.google.com/webstore/devconsole>, then click **Glass T
 If the dashboard says it can't submit, click **Why can't I submit?** at the top. It lists the boxes that are empty.
 
 **Current version:** 1.1.7, zip `store/glass-tab-1.1.7.zip`.
-**Since the last listing update (1.1.6):** greeting options: the message (Good morning, Hello,
+**Since the last listing update (1.1.6):** the search bar shows your recent tabs when it opens,
+does things to the tab you're on (close, reopen, pin, mute, copy link, new tab) and has a short
+tutorial (What's new, the setup tour, or type ?). Greeting options: the message (Good morning, Hello,
 your own words and more), font and color. Fixed: the Weather wallpaper switched to another
 wallpaper by itself after every new tab. Fixed: the search bar shortcut did nothing on pages
 that were still loading or showing a dialog, and on Chrome's own pages (there it now opens on a new tab).
-**Description:** paste the whole block again (greeting options).
-**Privacy:** nothing to change. No new permissions and no new install warning.
+Drop a photo on the new tab to make it the wallpaper. Weather: the Weather wallpaper turns to
+night right at sunset, clear night hours show a moon, "mainly clear" reads Mostly clear, and
+offline weather no longer lists hours that have passed.
+**Description:** paste the whole block again (search bar, greeting options).
+**Privacy:** paste the **tabs** and **sessions** justifications again (the search bar's tab actions).
+No new permissions and no new install warning.
 **Screenshots:** the five in `store/` were taken for 1.0.7 and are already uploaded; nothing to change.
 
 ---
@@ -74,6 +80,7 @@ Widgets that fit your day
 
 Glass everywhere you search
 • Press ⌘⇧K (Ctrl+Shift+K) on any site for a glass search bar that also finds your open tabs and top sites, and bookmarks and history if you like
+• Jump back to a recent tab, or close, pin, mute or reopen one by typing it
 • Quick math and unit conversion right in the bar, like 5 km in mi
 • Optional: make Google search results glass to match
 • Press / on a new tab to jump to search
@@ -139,7 +146,7 @@ Shows the user's most visited sites in the Top sites widget on the new tab page.
 
 **sessions justification**
 ```
-Shows recently closed tabs in the Recently closed widget and reopens one when the user clicks it.
+Shows recently closed tabs in the Recently closed widget and reopens one when the user clicks it, or when they choose Reopen closed tab in the glass search bar.
 ```
 
 **search justification**
@@ -164,7 +171,7 @@ Inserts the glass search bar into the current tab when the user asks for it, and
 
 **tabs justification**
 ```
-Lets the glass search bar find the user's open tabs by title and switch to one, and notices Google search pages so it can offer the optional glass Google styling once.
+Lets the glass search bar find the user's open tabs by title, switch to one, and close, pin or mute the current tab when the user picks that, and notices Google search pages so it can offer the optional glass Google styling once.
 ```
 
 **alarms justification**

@@ -136,7 +136,35 @@ async function barMatches(q, exceptTab) {
   return [...tabs, ...pages].slice(0, 8);
 }
 
+// What the glass bar shows before anything is typed: the tabs used last, so the shortcut
+// and then Enter goes back to the previous one. Also this tab's state, for its actions.
+async function barStart(tab) {
+  const recent = (await chrome.tabs.query({}))
+    .filter((t) => t.id !== tab?.id && t.url && t.url !== 'chrome://newtab/' && !t.url.startsWith(chrome.runtime.getURL('')))
+    .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0)).slice(0, 5)
+    .map((t) => ({ kind: 'tab', id: t.id, windowId: t.windowId, title: t.title, url: t.url }));
+  return { recent, tab: { pinned: !!tab?.pinned, muted: !!tab?.mutedInfo?.muted } };
+}
+
+// The glass bar's actions, by the ids in bar.js.
+const BAR_ACTIONS = {
+  close: (id) => chrome.tabs.remove(id),
+  reopen: () => chrome.sessions.restore(),
+  new: () => chrome.tabs.create({}),
+  pin: (id) => chrome.tabs.update(id, { pinned: true }),
+  unpin: (id) => chrome.tabs.update(id, { pinned: false }),
+  mute: (id) => chrome.tabs.update(id, { muted: true }),
+  unmute: (id) => chrome.tabs.update(id, { muted: false }),
+};
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg.type === 'start') {
+    barStart(sender.tab).then(reply, () => reply(null));
+    return true;
+  }
+  if (msg.type === 'action' && sender.tab?.id) {
+    BAR_ACTIONS[msg.id]?.(sender.tab.id).catch(() => {}); // e.g. no closed tab to reopen
+  }
   if (msg.type === 'tabs') {
     barMatches(msg.q.toLowerCase(), sender.tab?.id).then(reply, () => reply([]));
     return true;
