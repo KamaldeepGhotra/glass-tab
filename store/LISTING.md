@@ -31,6 +31,8 @@ tutorial (What's new, the setup tour, or type ?). Greeting options: the message 
 your own words and more), font and color. Fixed: the Weather wallpaper switched to another
 wallpaper by itself after every new tab. Fixed: the search bar shortcut did nothing on pages
 that were still loading or showing a dialog, and on Chrome's own pages (there it now opens on a new tab).
+A new look for the Weather wallpaper: a real-looking sky instead of drawn shapes, with soft
+clouds, fine rain, snow falling at different depths, and a moon and stars at night.
 Drop a photo on the new tab to make it the wallpaper. Weather: the Weather wallpaper turns to
 night right at sunset, clear night hours show a moon, "mainly clear" reads Mostly clear, and
 offline weather no longer lists hours that have passed.

@@ -128,9 +128,8 @@ try {
     const want = { 0: 'sun', 2: 'partly', 3: 'cloudy', 45: 'fog', 61: 'rain', 81: 'rain', 73: 'snow', 86: 'snow', 95: 'storm' };
     for (const [code, kind] of Object.entries(want)) { wx = { code: +code, day: 1 }; if (presetFor('dark').wx !== kind) out.push(code + ' ' + presetFor('dark').wx); }
     wx = { code: 0, day: 0 }; if (presetFor('dark').wx !== 'night') out.push('clear night');
-    // Rain and storms: rain on a window; sun, cloud, fog and snow: the sky. Both drawn on the
-    // graphics card, over a still picture.
-    for (const [code, day, shader] of [[63, 1, 'rain'], [95, 1, 'rain'], [0, 1, 'clouds'], [3, 1, 'clouds'], [3, 0, 'clouds'], [2, 1, 'clouds'], [2, 0, 'clouds'], [45, 1, 'clouds'], [73, 1, 'clouds']]) {
+    // Every weather, day and night, is the one sky drawn on the graphics card, over a still picture.
+    for (const [code, day, shader] of [[63, 1, 'sky'], [95, 1, 'sky'], [0, 1, 'sky'], [0, 0, 'sky'], [3, 1, 'sky'], [3, 0, 'sky'], [2, 1, 'sky'], [2, 0, 'sky'], [45, 1, 'sky'], [73, 1, 'sky']]) {
       wx = { code, day }; applyLook();
       if (skyShader(presetFor('dark')) !== shader) { out.push('no ' + shader + ' sky ' + code); continue; }
       if (document.querySelector('#skyCanvas').hidden || document.querySelectorAll('#waves svg').length) out.push('sky canvas ' + code);
@@ -154,10 +153,11 @@ try {
     wx = { code: 0, day: 1 }; applyLook();
     if (!document.documentElement.classList.contains('light')) out.push('light day not light');
     S.appearance = 'dark'; S.wallpaperLight = wl;
-    // A clear night is the one drawn as pictures (the moon and stars).
-    wx = { code: 0, day: 0 }; applyLook();
-    if (!document.querySelector('#skyCanvas').hidden) out.push('sky canvas stays');
-    // Each falling drop has a copy one fall-length back, so the loop restart is seamless:
+    // Snow is not rain, and a clear night is not a clear day.
+    wx = { code: 73, day: 1 }; if (skyURL(presetFor('dark')) === rainURL) out.push('snow same as rain');
+    wx = { code: 0, day: 1 }; const sunURL = skyURL(presetFor('dark'));
+    wx = { code: 0, day: 0 }; if (skyURL(presetFor('dark')) === sunURL) out.push('clear night same as day');
+    // Without the graphics card, the weather is drawn as SVG layers. Each falling drop has a copy one fall-length back, so the loop restart is seamless:
     // moved by one loop (down a screen, across by the slant), the copy lands on the drop.
     for (const kind of ['rain', 'snow']) {
       wx = { code: kind === 'rain' ? 63 : 73, day: 1 };

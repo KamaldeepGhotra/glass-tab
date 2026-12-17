@@ -472,114 +472,18 @@ function showLamp(p) {
 }
 addEventListener('resize', () => { if (lampOn) { sizeLamp(); paintLamp(motionClock); } });
 
-// Rain on a window, for the Weather wallpaper when it rains (or storms). Drawn on the
-// graphics card like the lava lamp: you look through wet glass at a blurry countryside at
-// dusk (a gray day in light mode): far hills, a line of trees and a meadow. Droplets land
-// and slowly dry; bigger drops stop and start on their way down, leave a trail of tiny
-// droplets and wipe a clearer streak. Each drop is a little lens: it shows the view behind
-// it sharp and upside down. A storm (heavy) has more drops, running faster, and darker air.
-// Colors: background = the sky, c[0] = far hills, c[1] = trees, c[2] = meadow.
-const RAIN_SHADER = `precision highp float;
-uniform vec2 res; uniform float time, dark, flash, heavy; uniform vec3 top, l1, l2, l3;
-float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
-vec2 h2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
-// Behind the glass, out of focus by blur. uv: x 0 to width/height, y 0 (bottom) to 1.
-vec3 scene(vec2 uv, float blur) {
-  vec3 horizon = top * mix(1.08, 1.6, dark) + mix(0.04, 0.035, dark);
-  vec3 col = mix(horizon, top, smoothstep(0.3, 1.0, uv.y));
-  float x = uv.x, b = blur * 0.6;
-  // Far hills, paled by the air between.
-  float far = 0.42 + 0.05 * sin(x * 1.7 + 0.6) + 0.025 * sin(x * 4.3 + 2.0) + 0.012 * sin(x * 11.0);
-  col = mix(col, mix(l1, horizon, 0.3), 1.0 - smoothstep(far - b, far + b, uv.y));
-  // A line of trees: pointed tops, taller in places.
-  float tops = 1.0 - 2.0 * abs(fract(x * 13.0 + 0.3 * sin(x * 2.0)) - 0.5);
-  float trees = 0.27 + 0.03 * sin(x * 2.3 + 1.0) + 0.05 * tops * (0.6 + 0.4 * sin(x * 5.1));
-  col = mix(col, l2, 1.0 - smoothstep(trees - b, trees + b, uv.y));
-  // The meadow in front, lighter toward the trees.
-  float field = 0.13 + 0.02 * sin(x * 3.1 + 2.0);
-  col = mix(col, mix(l3, l3 * 0.75, 1.0 - uv.y / field), 1.0 - smoothstep(field - b, field + b, uv.y));
-  // Rain in the air: a little haze over everything, more in a storm.
-  return mix(col, horizon, mix(0.12, 0.3, heavy));
-}
-// Small droplets on a grid of cells, one per cell: each lands, then shrinks as it dries.
-float drops(vec2 uv, float scale, float seed, out vec2 n, out float r) {
-  vec2 g = uv * scale, id = floor(g), f = fract(g) - 0.5, h = h2(id + seed);
-  float age = fract(time * (0.04 + 0.08 * h.y) + h.x);
-  float size = (0.1 + 0.22 * h.y) * smoothstep(0.0, 0.015, age) * (1.0 - smoothstep(0.55, 1.0, age)) * step(0.45 - 0.2 * heavy, h.x);
-  vec2 d = f - (h2(id + seed + 3.7) - 0.5) * 0.5;
-  n = d / max(size, 0.001);
-  r = size / scale;
-  return 1.0 - smoothstep(size * 0.8, size, length(d));
-}
-// Where a running drop's path is at height y in its column.
-float path(float y, float col, float hx, float w) {
-  return (col + 0.5) * w + (hx - 0.5) * w * 0.35 + 0.012 * sin(y * 17.0 + hx * 6.3) + 0.006 * sin(y * 41.0 + hx * 2.0);
-}
-// One running drop per column: it waits, then slides, then waits again.
-float slide(vec2 uv, float seed, out vec2 n, out float r, out float wipe) {
-  float w = 0.2, col = floor(uv.x / w), hx = h1(col + seed * 13.7);
-  float p = time * (0.18 + 0.25 * hx) * (1.0 + 0.9 * heavy) + hx * 9.0;
-  float s = floor(p) + smoothstep(0.55, 1.0, fract(p));
-  float y = 1.35 - mod(s * (0.05 + 0.05 * h1(col + seed + 2.0)) + hx, 1.8);
-  r = 0.028 + 0.016 * hx;
-  vec2 d = (uv - vec2(path(y, col, hx, w), y)) / r;
-  d.y *= d.y > 0.0 ? 0.72 : 1.05; // rounder at the bottom, narrower on top
-  float m = 1.0 - smoothstep(0.8, 1.0, length(d));
-  n = d;
-  // The trail: a clearer streak and tiny droplets left behind, fading with distance.
-  float above = uv.y - y, L = 0.32;
-  float fade = step(0.0, above) * (1.0 - smoothstep(0.0, L, above));
-  wipe = fade * (1.0 - smoothstep(0.0, r * 0.9, abs(uv.x - path(uv.y, col, hx, w))));
-  float ty = uv.y * 55.0, tid = floor(ty);
-  float th = h1(tid + col * 7.0 + seed);
-  float tr = r * 0.32 * fade * step(0.35, th) * (0.6 + 0.4 * th);
-  vec2 td = vec2(uv.x - path((tid + 0.5) / 55.0, col, hx, w) - (th - 0.5) * r * 0.6, (fract(ty) - 0.5) / 55.0);
-  float tm = 1.0 - smoothstep(tr * 0.75, tr, length(td));
-  if (tm > m) { m = tm; n = td / max(tr, 0.0001); r = tr; }
-  return m;
-}
-void main() {
-  vec2 uv = gl_FragCoord.xy / res.y;
-  vec2 n1, n2, n3, n4, n5; float r1, r2, r3, r4, r5, w1, w2, w3;
-  float m3 = slide(uv, 1.0, n3, r3, w1);
-  float m4 = slide(uv + vec2(0.1, 0.0), 5.0, n4, r4, w2);
-  // A storm adds a third set of running drops.
-  float m5 = slide(uv + vec2(0.05, 0.0), 9.0, n5, r5, w3) * heavy;
-  if (m5 > m4) { m4 = m5; n4 = n5; r4 = r5; }
-  float wipe = max(max(w1, w2), w3 * heavy);
-  // Running drops sweep the small droplets off the glass.
-  float m1 = drops(uv, 36.0, 1.0, n1, r1) * (1.0 - wipe);
-  float m2 = drops(uv, 15.0, 7.0, n2, r2) * (1.0 - wipe);
-  float m = m1; vec2 n = n1; float r = r1;
-  if (m2 > m) { m = m2; n = n2; r = r2; }
-  if (m3 > m) { m = m3; n = n3; r = r3; }
-  if (m4 > m) { m = m4; n = n4; r = r4; }
-  // Misty glass (a fine haze of condensation), clearer where drops ran.
-  vec3 back = scene(uv, mix(0.07, 0.02, wipe)), col = back;
-  col = mix(col, mix(top + 0.12, vec3(1.0), 1.0 - dark), mix(0.1, 0.22, 1.0 - dark) * (1.0 - wipe));
-  // Through a drop: the view behind, flipped and sharp, darker at the rim, with a shine.
-  // Drops gather light, so they're a little brighter than the glass around them.
-  vec3 dc = scene(uv - n * r * 3.0, 0.012) * mix(1.0, 1.2, dark) + mix(0.06, 0.07, dark);
-  float e = length(n);
-  dc *= 1.0 - 0.25 * smoothstep(0.55, 1.0, e);
-  // The bottom of each drop's rim catches the light from below.
-  dc += back * smoothstep(0.6, 0.95, e) * smoothstep(0.0, -0.7, n.y) * mix(0.25, 0.9, dark);
-  dc += (1.0 - smoothstep(0.0, 0.32, length(n - vec2(-0.32, 0.38)))) * mix(0.35, 0.28, dark);
-  col = mix(col, dc, m);
-  col += flash * vec3(0.55, 0.6, 0.75) * (0.55 + 0.45 * uv.y);
-  float noise = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
-  gl_FragColor = vec4(col + noise, 1.0);
-}`;
-// The sky, for the Weather wallpaper when it's sunny, cloudy, partly cloudy, foggy or
-// snowing. Drawn on the graphics card from layered noise: a high deck of cloud drifting
-// slowly and lower clouds moving faster, hazier toward the horizon at the bottom, lit from
-// above with darker undersides. A clear day is the same sky with only a few wisps and the
-// sun; snow falls in three depths, the nearest out of focus. At night it all darkens, the
-// moon lights the clouds from above and stars show in the gaps.
-// Colors: background = the sky, c[0] = lit cloud, c[1] = cloud underside, c[2] = the glow
-// (the sun or moon behind thin cloud).
-const CLOUD_SHADER = `precision highp float;
-uniform vec2 res; uniform float time, dark, cover, fog, night, sun, snow; uniform vec3 top, l1, l2, l3;
+// The Weather wallpaper's sky, drawn on the graphics card from layered noise: a real-looking
+// sky over the whole page, with no drawn shapes. A clear day is a deep blue with warm light
+// from the top right (no sun disc) and a few wisps; partly cloudy adds clouds that bunch up
+// toward the horizon, lit from the sun's side. Overcast, rain, storms, fog and snow are big
+// soft masses of cloud with little detail, so they stay quiet behind the clock. Rain falls as
+// faint fine streaks; in a storm, lightning lights the clouds from inside. Snow falls at
+// depths: fine and far, nearer, and a few big flakes out of focus close by, thicker in
+// gusts. A clear night has a moon, tiny stars and a faint band of the galaxy.
+// kind: 0 clear, 1 partly cloudy, 2 cloudy, 3 fog, 4 rain, 5 snow, 6 storm (see SKY_KIND).
+// light: light mode's paler sky (and lighter storms, under dark text).
+const SKY_SHADER = `precision highp float;
+uniform vec2 res; uniform float time, kind, night, light, flash;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -589,75 +493,142 @@ float noise(vec2 p) {
 float fbm(vec2 p) {
   float v = 0.0, a = 0.5;
   mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
-  for (int i = 0; i < 5; i++) { v += a * noise(p); p = m * p; a *= 0.5; }
+  for (int i = 0; i < 6; i++) { v += a * noise(p); p = m * p; a *= 0.5; }
   return v;
 }
-// One deck of cloud at this spot: how thick (x) and how lit from above (y).
-vec2 deck(vec2 uv, float scale, float speed, float seed, float amount) {
-  // Clouds are a little wider than they are tall.
-  vec2 p = vec2(uv.x, uv.y * 1.25) * scale;
-  p.x += time * speed;
-  vec2 q = p + seed;
-  // Billows: push each spot by a slowly changing amount in both directions.
-  vec2 warp = vec2(fbm(q * 0.7 + vec2(time * speed * 0.4, 0.0)), fbm(q * 0.7 + vec2(5.2, 1.3 - time * speed * 0.3))) - 0.5;
-  float f = fbm(q + warp * 0.5);
-  float below = fbm(q + warp * 0.5 + vec2(0.0, 0.15));
-  float d = smoothstep(1.0 - amount - 0.12, 1.0 - amount + 0.28, f);
-  return vec2(d, clamp(0.5 + (f - below) * 4.0, 0.0, 1.0));
+// Fewer layers of detail: soft shapes.
+float soft(vec2 p) {
+  float v = 0.0, a = 0.5;
+  mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
+  for (int i = 0; i < 3; i++) { v += a * noise(p); p = m * p; a *= 0.5; }
+  return v / 0.875;
 }
-// Falling snowflakes, at most one per cell of a grid that slides down; each sways a little.
-// soft: how out of focus (the nearest flakes); some: the share of cells with a flake.
-float flakes(vec2 uv, float scale, float speed, float seed, float soft, float some) {
-  vec2 p = uv * scale;
-  p.y += time * speed * scale;
+float is(float k) { return 1.0 - step(0.5, abs(kind - k)); }
+// Fine rain streaks, at most one per cell of a grid that slides down at a slight slant.
+float streaks(vec2 uv, float sc, float speed, float seed, float some) {
+  vec2 p = vec2(uv.x + uv.y * 0.12, uv.y) * vec2(sc, sc * 0.08);
+  p.y += time * speed;
+  vec2 id = floor(p), f = fract(p);
+  float cx = 0.2 + 0.6 * hash(id + seed + 4.1), len = 0.35 + 0.4 * hash(id + seed + 7.7);
+  float y0 = hash(id + seed + 2.3) * (1.0 - len);
+  float line = 1.0 - smoothstep(0.0, 0.06, abs(f.x - cx));
+  float along = smoothstep(y0, y0 + 0.1, f.y) * (1.0 - smoothstep(y0 + len - 0.1, y0 + len, f.y));
+  return line * along * step(1.0 - some, hash(id + seed));
+}
+// Snowflakes, at most one per cell: a soft round glow, drifting with the wind and swaying.
+// r: size; some: the share of cells with a flake; stretch: drawn out a little by the fall.
+float flakes(vec2 uv, float scale, float speed, float wind, float seed, float r, float some, float stretch) {
+  vec2 p = uv * scale + time * vec2(-wind, speed) * scale;
   vec2 id = floor(p), f = fract(p) - 0.5;
-  float hx = hash(id + seed), hy = hash(id + seed + 3.1);
-  vec2 c = (vec2(hx, hy) - 0.5) * 0.5 + vec2(0.18 * sin(time * (0.6 + hy) + hx * 6.28), 0.0);
-  float r = 0.07 + 0.1 * hy;
-  return (1.0 - smoothstep(r * (1.0 - soft), r * (1.0 + soft), length(f - c))) * step(1.0 - some, fract(hx * 7.0));
+  float hx = hash(id + seed), hy = hash(id + seed + 3.1), hz = hash(id + seed + 6.7);
+  vec2 c = (vec2(hx, hy) - 0.5) * 0.3 + vec2(0.06 * sin(time * (0.4 + hy) + hx * 6.28), 0.0);
+  vec2 d = (f - c) * vec2(1.0, 1.0 / stretch);
+  float edge = 1.0 - smoothstep(0.3, 0.5, max(abs(f.x), abs(f.y))); // gone before the cell's edge
+  float rr = r * (0.5 + hz);
+  return edge * exp(-dot(d, d) / (rr * rr)) * (0.6 + 0.4 * hz) * step(1.0 - some, fract(hx * 7.0 + hz));
 }
 void main() {
   vec2 uv = gl_FragCoord.xy / res.y;
-  float v = uv.y;
-  // The sky behind: lighter toward the horizon.
-  vec3 horizon = mix(top, l1, 0.35);
-  vec3 col = mix(horizon, top, smoothstep(0.0, 0.85, v));
-  // The sun (or moon) glowing through, up and to the right: a wide soft bloom and a
-  // bright core; on a clear day or a clear patch, the disc itself.
-  vec2 sp = vec2(res.x / res.y * 0.8, 0.84);
-  float dist = length(uv - sp);
-  float g = exp(-dist * 7.0) * 0.6 + exp(-dist * 2.2) * 0.3 * step(0.99, sun);
-  col = 1.0 - (1.0 - col) * (1.0 - clamp(l3 * g * sun, 0.0, 1.0)); // added like light, without washing out
-  col = mix(col, mix(l3, vec3(1.0), 0.5), (1.0 - smoothstep(0.045, 0.065, dist)) * step(0.99, sun));
-  vec2 hi = deck(uv, 1.1, 0.012, 0.0, cover);
-  vec2 lo = deck(uv + vec2(7.3, 0.0), 1.8, 0.03, 4.0, cover * 0.85);
-  // Fog and snow flatten the clouds into one soft gray.
-  float even = max(fog * 0.6, snow * 0.4);
-  vec3 c1 = mix(l2, l1, mix(hi.y, 0.5, even));
-  col = mix(col, c1 + l3 * g * sun * 0.5, hi.x * 0.97);
-  vec3 c2 = mix(l2 * 0.85, l1 * 0.9, mix(lo.y, 0.5, even));
-  col = mix(col, c2, lo.x * 0.9 * (1.0 - fog * 0.5));
-  // Haze toward the horizon; fog fills everything, lighter, with wisps drifting through it.
-  float wisp = smoothstep(0.3, 0.7, fbm(vec2(uv.x * 0.9 + time * 0.05, v * 3.5 - time * 0.01)));
-  float haze = mix(0.5 * (1.0 - smoothstep(0.0, 0.35, v)), 0.45 + 0.45 * wisp - 0.1 * v, fog);
-  col = mix(col, horizon * mix(1.04, 1.12, fog), haze) * (1.0 + fog * (wisp - 0.5) * 0.25);
-  // Night: darker, the clouds' tops lit by the moon.
-  col = mix(col, col * 0.6 + l3 * 0.1 * hi.x * hi.y, night);
-  // Stars, in the gaps between clouds on a partly cloudy night.
-  vec2 sg = floor(gl_FragCoord.xy / 2.0);
-  float star = step(0.997, hash(sg)) * (0.35 + 0.65 * hash(sg + 1.7)) * night * step(0.99, sun);
-  col += star * (1.0 - hi.x) * (1.0 - lo.x) * smoothstep(0.1, 0.4, v) * smoothstep(0.08, 0.13, dist);
-  // Snow: far flakes small and sharp, near ones big and out of focus.
-  vec3 fc = mix(vec3(1.0), l1, 0.1) * mix(1.0, 0.85, night);
-  col = mix(col, fc, snow * 0.6 * flakes(uv, 26.0, 0.05, 1.0, 0.2, 0.45));
-  col = mix(col, fc, snow * 0.8 * flakes(uv, 12.0, 0.09, 5.0, 0.3, 0.3));
-  col = mix(col, fc, snow * 0.55 * flakes(uv, 4.5, 0.16, 9.0, 0.9, 0.25));
-  float n = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  float asp = res.x / res.y, v = uv.y;
+  float clear = is(0.0), partly = is(1.0), fog = is(3.0), rain = is(4.0), snow = is(5.0), storm = is(6.0);
+  float ov = 1.0 - clear - partly * 0.6; // how overcast
+  float heavy = (rain * 0.8 + storm * 1.25 + snow * 0.15) * mix(1.0, 0.45, light); // how dark the cloud
+  // The sky: zenith to horizon, for a clear or overcast day or night.
+  vec3 zD = mix(vec3(0.13, 0.33, 0.68), vec3(0.20, 0.40, 0.78), light), hD = mix(vec3(0.55, 0.70, 0.86), vec3(0.78, 0.87, 0.95), light);
+  vec3 zN = vec3(0.008, 0.016, 0.045), hN = vec3(0.045, 0.07, 0.13);
+  vec3 zO = mix(vec3(0.33, 0.36, 0.41), vec3(0.62, 0.65, 0.70), light), hO = mix(vec3(0.50, 0.53, 0.57), vec3(0.80, 0.82, 0.85), light);
+  zO *= 1.0 - heavy * 0.55; hO *= 1.0 - heavy * 0.45;
+  // Snow skies are a cool blue-gray (only a touch in light mode).
+  zO = mix(zO, zO * vec3(0.86, 0.95, 1.18), snow * (1.0 - light * 0.6));
+  hO = mix(hO, hO * vec3(0.9, 0.97, 1.12), snow * (1.0 - light * 0.6));
+  vec3 zON = vec3(0.035, 0.04, 0.05), hON = vec3(0.07, 0.075, 0.09);
+  vec3 zen = mix(mix(zD, zO, ov), mix(zN, zON, ov), night), hor = mix(mix(hD, hO, ov), mix(hN, hON, ov), night);
+  if (light < 0.5 && night < 0.5) { zen *= 0.62; hor *= 0.72; } // dark mode: a deeper sky
+  vec3 col = mix(hor, zen, pow(smoothstep(0.0, 1.0, v), 0.7));
+
+  vec2 sp = vec2(asp * 0.78, 0.80); // the moon, up and to the right
+  float d = length(uv - sp);
+  // Stars and a faint band of the galaxy, on clear nights.
+  vec2 g = floor(gl_FragCoord.xy / 1.5);
+  float st = hash(g);
+  float star = smoothstep(0.9965, 1.0, st) * (0.4 + 0.6 * hash(g + 3.3)) * (0.75 + 0.25 * sin(time * 3.0 + st * 99.0));
+  float band = fbm(vec2(uv.x * 2.0 - v * 1.3, v * 2.0 + uv.x * 0.6) * 1.5) * smoothstep(0.5, 0.0, abs((uv.x - asp * 0.35) * 0.55 - (v - 0.5)));
+  col += night * (clear + partly) * (star * vec3(0.9, 0.93, 1.0) + band * vec3(0.05, 0.06, 0.09)) * smoothstep(0.05, 0.35, v);
+  if (night > 0.5) {
+    // The moon: a small disc with darker seas, dimmer at its edge, and a soft halo.
+    vec2 m = (uv - sp) / 0.03;
+    float disc = 1.0 - smoothstep(0.97, 1.03, length(m));
+    float seas = 0.82 + 0.18 * smoothstep(0.35, 0.65, fbm(m * 1.8 + 3.0));
+    float limb = sqrt(max(0.0, 1.0 - dot(m, m)));
+    col += vec3(0.55, 0.6, 0.75) * (exp(-d * 14.0) * 0.18 + exp(-d * 4.0) * 0.05) * (1.0 - ov * 0.5);
+    col = mix(col, vec3(0.93, 0.93, 0.90) * seas * (0.75 + 0.25 * limb), disc * (1.0 - ov));
+  } else {
+    // The sun: warm light from up and to the right, with peach patches, and no disc.
+    float wide = exp(-length((uv - vec2(asp * 0.84, 0.98)) * vec2(0.7, 1.0)) * 2.0);
+    vec3 warm = mix(vec3(1.0, 0.78, 0.52), vec3(1.0, 0.9, 0.72), light), peach = mix(vec3(0.85, 0.52, 0.34), vec3(1.0, 0.8, 0.66), light);
+    float patch = smoothstep(0.45, 0.8, fbm(vec2(uv.x / asp, v) * 1.4 + 7.0));
+    float open = 1.0 - smoothstep(0.3, 0.5, ov);
+    col = mix(col, peach, patch * wide * 0.45 * open);
+    col = mix(col, warm, wide * 0.7 * open);
+  }
+  // Clouds on a plane overhead, so they bunch up toward the horizon. Overcast skies get big
+  // soft masses with little detail; clear and partly cloudy skies get detailed clouds.
+  float z = 1.0 / (v * 0.85 + 0.18);
+  vec2 p = vec2((uv.x - asp * 0.5) * z, z * 1.6);
+  float cover = clear * 0.22 + partly * 0.56 + is(2.0) * 0.88 + fog * 0.7 + rain * 0.92 + snow * 0.92 + storm * 0.97;
+  float f, f2, dens, lit;
+  vec2 q;
+  vec2 toSun = vec2(0.03, 0.16); // a step toward the light, up and to the right
+  if (ov > 0.5) {
+    q = p * 0.55 + vec2(time * 0.015, 0.0);
+    vec2 w = vec2(soft(q * 0.5 + 1.7), soft(q * 0.5 + 9.2)) - 0.5;
+    f = soft(q + w * 0.7 + vec2(0.0, 2.0));
+    f2 = soft(q + w * 0.7 + vec2(0.0, 2.0) + toSun);
+    dens = smoothstep(1.0 - cover, 1.0 - cover + 0.85, f);
+    lit = clamp(0.55 + (f - f2) * 3.0, 0.0, 1.0);
+  } else {
+    q = p * mix(1.3, 0.9, ov) + vec2(time * 0.02, 0.0);
+    vec2 w = vec2(fbm(q * 0.6 + 1.7), fbm(q * 0.6 + 9.2)) - 0.5;
+    f = fbm(q + w * 0.9 + vec2(0.0, 2.0));
+    f2 = fbm(q + w * 0.9 + vec2(0.0, 2.0) + toSun);
+    dens = smoothstep(1.0 - cover, 1.0 - cover + mix(0.22, 0.5, ov), f);
+    lit = clamp(0.55 + (f - f2) * 5.0, 0.0, 1.0);
+  }
+  vec3 litC = mix(vec3(1.0, 0.97, 0.93), vec3(0.85, 0.87, 0.9), ov);
+  vec3 shC = mix(vec3(0.58, 0.63, 0.72), vec3(0.42, 0.45, 0.5), ov) * (1.0 - heavy * 0.6);
+  if (light < 0.5 && night < 0.5) { litC *= 0.78; shC *= 0.75; }
+  shC *= mix(vec3(1.0), vec3(0.92, 0.9, 1.1), storm); litC *= mix(vec3(1.0), vec3(0.85, 0.84, 0.95), storm); // storms: a cool violet cast
+  vec3 cc = mix(mix(shC, litC, lit), mix(vec3(0.045, 0.05, 0.06), vec3(0.24, 0.26, 0.32), lit), night);
+  // Thin edges glow toward the light (a silver lining), and far clouds fade into the haze.
+  cc += (1.0 - night) * (1.0 - ov) * vec3(1.0, 0.92, 0.8) * exp(-d * 5.0) * (1.0 - dens) * 0.9;
+  cc = mix(cc, hor, pow(1.0 - v, 3.0) * 0.6);
+  col = mix(col, cc, dens * 0.96);
+  col += storm * flash * vec3(0.75, 0.8, 1.0) * dens * (0.4 + 0.8 * fbm(q * 2.0)) * smoothstep(0.9, 0.2, length(uv - vec2(asp * 0.35, 0.75)));
+  // Mist near the ground; fog fills most of the sky.
+  float mist = fbm(vec2(uv.x * 1.2 + time * 0.03, v * 4.0));
+  float haze = (1.0 - smoothstep(0.0, mix(0.35, 0.9, fog), v)) * mix(0.25 + rain * 0.25, 0.85, fog) * (0.7 + 0.6 * mist);
+  col = mix(col, hor * mix(1.0, 1.1, fog), clamp(haze, 0.0, 1.0));
+  // Rain: fine streaks at three depths.
+  float r = streaks(uv, 90.0, 1.6, 1.0, 0.35) * 0.18 + streaks(uv, 55.0, 1.9, 5.0, 0.3) * 0.25 + streaks(uv, 28.0, 2.4, 9.0, 0.22) * 0.3;
+  col = mix(col, mix(hor, vec3(0.85, 0.9, 0.95), 0.5), (rain + storm) * r * 0.8);
+  if (snow > 0.5) {
+    // Snow clouds are flat and bright: soften what's behind, lighter toward the ground.
+    col = mix(col, hor * mix(1.05, 1.02, light), 0.35 + 0.4 * (1.0 - smoothstep(0.0, 0.9, v)));
+    // Gusts: thicker in some places than others, and that moves.
+    float gust = 0.55 + 0.9 * soft(vec2(uv.x * 0.8 + time * 0.08, v * 0.8 + time * 0.12));
+    float s = flakes(uv, 60.0, 0.03, 0.01, 1.0, 0.07, 0.5, 1.2) * 0.4 + flakes(uv, 22.0, 0.045, 0.015, 5.0, 0.07, 0.25, 1.2) * 0.5
+      + flakes(uv, 3.5, 0.07, 0.02, 9.0, 0.11, 0.35, 1.05) * 0.28 + flakes(uv, 1.8, 0.09, 0.03, 13.0, 0.12, 0.3, 1.0) * 0.16;
+    col = mix(col, mix(vec3(0.95), vec3(0.6, 0.62, 0.66), night), clamp(s * gust, 0.0, 1.0));
+  }
+  float n = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 128.0;
   gl_FragColor = vec4(col + n, 1.0);
 }`;
-const SKY_SHADERS = { rain: RAIN_SHADER, clouds: CLOUD_SHADER };
-// Which graphics-card sky a weather gets, if any (the others are drawn as SVG layers).
-const SKY_GL = { rain: 'rain', storm: 'rain', sun: 'clouds', cloudy: 'clouds', partly: 'clouds', 'night-partly': 'clouds', fog: 'clouds', snow: 'clouds' };
+const SKY_SHADERS = { sky: SKY_SHADER };
+// Which graphics-card sky a weather gets: all of them now. Without the graphics card,
+// skyParts draws the weather as SVG layers.
+const SKY_GL = { sun: 'sky', night: 'sky', partly: 'sky', 'night-partly': 'sky', cloudy: 'sky', fog: 'sky', rain: 'sky', snow: 'sky', storm: 'sky' };
+// Each weather's kind in SKY_SHADER (night is the night uniform).
+const SKY_KIND = { sun: 0, night: 0, partly: 1, 'night-partly': 1, cloudy: 2, fog: 3, rain: 4, snow: 5, storm: 6 };
 function skyGL(cv, shader, keep = false) {
   const gl = cv.getContext('webgl', { antialias: false, preserveDrawingBuffer: keep });
   if (!gl) return null;
@@ -680,14 +651,10 @@ function skyGL(cv, shader, keep = false) {
     gl.uniform2f(u('res'), cv.width, cv.height);
     gl.uniform1f(u('time'), t);
     gl.uniform1f(u('flash'), p.wx === 'storm' ? rainFlash(t) : 0);
-    gl.uniform1f(u('heavy'), p.wx === 'storm' ? 1 : 0);
-    gl.uniform1f(u('snow'), p.wx === 'snow' ? 1 : 0);
-    gl.uniform1f(u('cover'), { sun: 0.45, partly: 0.6, 'night-partly': 0.6, cloudy: 0.92, fog: 0.85, snow: 0.95 }[p.wx] ?? 0.9);
-    gl.uniform1f(u('fog'), p.wx === 'fog' ? 1 : 0);
-    gl.uniform1f(u('night'), p.night ? 1 : 0);
-    gl.uniform1f(u('sun'), ['sun', 'partly', 'night-partly'].includes(p.wx) ? 1 : p.wx === 'cloudy' && !p.night ? 0.25 : 0);
-    [['top', p.base], ['l1', p.c[0]], ['l2', p.c[1]], ['l3', p.c[2]]].forEach(([n, hex]) => gl.uniform3fv(u(n), hexToRgb(hex).map((v) => v / 255)));
-    gl.uniform1f(u('dark'), isDark(p.base) ? 1 : 0);
+    gl.uniform1f(u('kind'), SKY_KIND[p.wx] ?? 0);
+    // Glass Google's light mode keeps a pale sky at night (see presetOf).
+    gl.uniform1f(u('night'), p.night && !p.light ? 1 : 0);
+    gl.uniform1f(u('light'), p.light ? 1 : 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
 }
@@ -732,7 +699,7 @@ function paintSky(t) {
 // A still picture, for the swatch, the moment before the canvas draws, and Glass Google.
 const skyCache = {};
 function skyURL(p) {
-  const key = JSON.stringify([p.base, p.c, p.wx, p.night]);
+  const key = JSON.stringify([p.base, p.c, p.wx, p.night, p.light]);
   if (skyCache[key]) return skyCache[key];
   const cv = document.createElement('canvas');
   cv.width = 1280; cv.height = 800;
@@ -1203,17 +1170,27 @@ function wxKind(w = wx) {
   if (c <= 86) return 'snow';
   return 'storm';
 }
-// The graphics-card clouds' colors (see CLOUD_SHADER): sky, lit cloud, underside, glow.
-const CLOUD_COLORS = {
+// The colors of SKY_SHADER's skies, measured from them, for the rest of the page (Glass
+// Google, the toolbar fade, Match wallpaper): the average, then the horizon, the top of the
+// sky and the top right corner. By day per mode, and dark mode's at night.
+const SKY_TONES = {
   dark: {
-    cloudy: ['#1a2029', '#727c8a', '#20262f', '#c9d4e8'], fog: ['#3a424c', '#6f7782', '#4a525c', '#c8ccd2'],
-    partly: ['#14315c', '#c9d3e2', '#4f5d73', '#ffd38a'], 'night-partly': ['#0a1024', '#5a6580', '#1c2336', '#dfe5ff'],
-    sun: ['#123a70', '#d7e2f0', '#6d82a3', '#ffd89a'], snow: ['#1e2633', '#5f6a7b', '#2e3745', '#c9d4e8'],
+    sun: ['#636f83', '#6d829a', '#676875', '#8d807a'], partly: ['#5e687a', '#687788', '#5b6272', '#77787f'],
+    cloudy: ['#52575f', '#5f656c', '#41464e', '#3e424a'], fog: ['#4f555d', '#646a72', '#363b43', '#383c44'],
+    rain: ['#3c3f44', '#404449', '#303338', '#2b2e32'], snow: ['#4f596d', '#545f75', '#454e61', '#424b5f'],
+    storm: ['#2e3037', '#313338', '#26272e', '#212328'],
+  },
+  night: {
+    sun: ['#0a0e1b', '#0b1221', '#070a13', '#111520'], partly: ['#10141d', '#10141f', '#0f1219', '#181c25'],
+    cloudy: ['#131519', '#14161b', '#0f1115', '#101216'], fog: ['#101215', '#141519', '#0b0c0f', '#0d0f13'],
+    rain: ['#14161b', '#15161a', '#111317', '#111318'], snow: ['#15171b', '#16171b', '#121418', '#121419'],
+    storm: ['#16181d', '#16181c', '#13151a', '#13151a'],
   },
   light: {
-    cloudy: ['#8e99a7', '#eef1f5', '#6a7483', '#f2e6d4'], fog: ['#d3d8de', '#eef0f3', '#bcc3cb', '#f1eee8'],
-    partly: ['#6fa8e6', '#ffffff', '#a4b3c7', '#fff1c4'], 'night-partly': ['#aeb6d4', '#e6e9f4', '#8c95b6', '#ffffff'],
-    sun: ['#5f9fe6', '#ffffff', '#b4c4d8', '#fff0c0'], snow: ['#a3afbf', '#d9dfe7', '#8d99aa', '#ffffff'],
+    sun: ['#95add4', '#c5d9ec', '#7c94c2', '#9eaac0'], partly: ['#a3b5d1', '#c7d5e3', '#8da0c4', '#a6b3cc'],
+    cloudy: ['#b0b6c0', '#c6cbd4', '#a0a8b4', '#a1a9b5'], fog: ['#bec5cf', '#dde3eb', '#9fa6b3', '#a2a9b6'],
+    rain: ['#959aa3', '#a9adb4', '#868c96', '#868c95'], snow: ['#b3bed2', '#c1cbdf', '#a5b0c7', '#a6b1c8'],
+    storm: ['#818593', '#9497a1', '#757987', '#747986'],
   },
 };
 // Colors for each kind of weather, per mode: background, then three (see skyParts).
@@ -1257,11 +1234,12 @@ function presetOf(m, key, keepLight = false) {
   const p = modeSet(m).presets[key], o = S.wpColors?.[wpColorKey(m, key)];
   if (p.scene === 'sky') {
     const kind = wxKind(), pal = { partly: 'sun', 'night-partly': 'night' }[kind] || kind;
-    const clouds = SKY_GL[kind] === 'clouds' && skySupported('clouds');
+    const gpu = skySupported('sky');
     const night = wx?.day === 0 && kind !== 'sun'; // no city: always the sunny day
     const pm = m === 'light' && !(night && !keepLight) ? 'light' : 'dark';
-    const [base, ...c] = (clouds ? CLOUD_COLORS : SKY_COLORS)[pm][clouds ? kind : pal];
-    return { ...p, wx: kind, night, base, c };
+    const tone = { night: 'sun', 'night-partly': 'partly' }[kind] || kind;
+    const [base, ...c] = gpu ? SKY_TONES[pm === 'light' ? 'light' : night ? 'night' : 'dark'][tone] : SKY_COLORS[pm][pal];
+    return { ...p, wx: kind, night, light: pm === 'light', base, c };
   }
   if (!o) return p;
   if (p.tones && o.from && o.to) return { ...waves(p.name, ramp(o.from, o.to, p.tones.length)), scene: p.scene };
