@@ -474,12 +474,12 @@ addEventListener('resize', () => { if (lampOn) { sizeLamp(); paintLamp(motionClo
 
 // The Weather wallpaper's sky, drawn on the graphics card from layered noise: a real-looking
 // sky over the whole page, with no drawn shapes. A clear day is a deep blue with warm light
-// from the top right (no sun disc) and a few wisps; partly cloudy adds clouds that bunch up
-// toward the horizon, lit from the sun's side. Overcast, rain, storms, fog and snow are big
+// from the top right (no sun disc) and a scattering of clouds that bunch up toward the
+// horizon, lit from the sun's side; partly cloudy has more of them. Overcast, rain, storms, fog and snow are big
 // soft masses of cloud with little detail, so they stay quiet behind the clock. Rain falls as
 // faint fine streaks; in a storm, lightning lights the clouds from inside. Snow falls at
 // depths: fine and far, nearer, and a few big flakes out of focus close by, thicker in
-// gusts. A clear night has a moon, tiny stars and a faint band of the galaxy.
+// gusts. A clear night is indigo, with moonlight (no moon), stars and a faint band of the galaxy.
 // kind: 0 clear, 1 partly cloudy, 2 cloudy, 3 fog, 4 rain, 5 snow, 6 storm (see SKY_KIND).
 // light: light mode's paler sky (and lighter storms, under dark text).
 const SKY_SHADER = `precision highp float;
@@ -535,7 +535,7 @@ void main() {
   float heavy = (rain * 0.8 + storm * 1.25 + snow * 0.15) * mix(1.0, 0.45, light); // how dark the cloud
   // The sky: zenith to horizon, for a clear or overcast day or night.
   vec3 zD = mix(vec3(0.13, 0.33, 0.68), vec3(0.20, 0.40, 0.78), light), hD = mix(vec3(0.55, 0.70, 0.86), vec3(0.78, 0.87, 0.95), light);
-  vec3 zN = vec3(0.008, 0.016, 0.045), hN = vec3(0.045, 0.07, 0.13);
+  vec3 zN = vec3(0.01, 0.016, 0.05), hN = vec3(0.07, 0.085, 0.19);
   vec3 zO = mix(vec3(0.33, 0.36, 0.41), vec3(0.62, 0.65, 0.70), light), hO = mix(vec3(0.50, 0.53, 0.57), vec3(0.80, 0.82, 0.85), light);
   zO *= 1.0 - heavy * 0.55; hO *= 1.0 - heavy * 0.45;
   // Snow skies are a cool blue-gray (only a touch in light mode).
@@ -546,22 +546,26 @@ void main() {
   if (light < 0.5 && night < 0.5) { zen *= 0.62; hor *= 0.72; } // dark mode: a deeper sky
   vec3 col = mix(hor, zen, pow(smoothstep(0.0, 1.0, v), 0.7));
 
-  vec2 sp = vec2(asp * 0.78, 0.80); // the moon, up and to the right
+  vec2 sp = vec2(asp * 0.78, 0.80); // where the light comes from, up and to the right
   float d = length(uv - sp);
-  // Stars and a faint band of the galaxy, on clear nights.
-  vec2 g = floor(gl_FragCoord.xy / 1.5);
-  float st = hash(g);
-  float star = smoothstep(0.9965, 1.0, st) * (0.4 + 0.6 * hash(g + 3.3)) * (0.75 + 0.25 * sin(time * 3.0 + st * 99.0));
-  float band = fbm(vec2(uv.x * 2.0 - v * 1.3, v * 2.0 + uv.x * 0.6) * 1.5) * smoothstep(0.5, 0.0, abs((uv.x - asp * 0.35) * 0.55 - (v - 0.5)));
+  // Clear nights: soft drifting indigo and violet, many faint stars and a few bright ones, and
+  // a faint band of the galaxy. Sized to the screen (k), so they look the same on any display.
+  float k = res.y / 1000.0;
+  vec2 g = floor(gl_FragCoord.xy / (1.5 * k));
+  float star = smoothstep(0.992, 1.0, hash(g)) * 0.5 * hash(g + 3.3);
+  vec2 cl = gl_FragCoord.xy / (38.0 * k), cid = floor(cl);
+  vec2 cf = (fract(cl) - 0.5 - (vec2(hash(cid + 1.3), hash(cid + 2.9)) - 0.5) * 0.6) * 38.0;
+  float dd = dot(cf, cf);
+  star += step(0.85, hash(cid + 9.1)) * (exp(-dd / 1.4) * 0.95 + exp(-sqrt(dd) / 2.5) * 0.14) * (0.5 + 0.5 * hash(cid + 4.4)) * (0.8 + 0.2 * sin(time * 2.0 + hash(cid) * 40.0));
+  float band = 1.6 * fbm(vec2(uv.x * 2.0 - v * 1.3, v * 2.0 + uv.x * 0.6) * 1.5) * smoothstep(0.5, 0.0, abs((uv.x - asp * 0.35) * 0.55 - (v - 0.5)));
+  vec2 bp = vec2(uv.x / asp, v) * 1.4;
+  vec2 bw = vec2(soft(bp + vec2(time * 0.01, 0.0)), soft(bp + vec2(4.0, time * 0.008))) - 0.5;
+  col = mix(col, vec3(0.13, 0.09, 0.26), night * (clear + partly) * smoothstep(0.45, 0.85, soft(bp * 0.6 - bw + 7.0)) * 0.45);
   col += night * (clear + partly) * (star * vec3(0.9, 0.93, 1.0) + band * vec3(0.05, 0.06, 0.09)) * smoothstep(0.05, 0.35, v);
   if (night > 0.5) {
-    // The moon: a small disc with darker seas, dimmer at its edge, and a soft halo.
-    vec2 m = (uv - sp) / 0.03;
-    float disc = 1.0 - smoothstep(0.97, 1.03, length(m));
-    float seas = 0.82 + 0.18 * smoothstep(0.35, 0.65, fbm(m * 1.8 + 3.0));
-    float limb = sqrt(max(0.0, 1.0 - dot(m, m)));
-    col += vec3(0.55, 0.6, 0.75) * (exp(-d * 14.0) * 0.18 + exp(-d * 4.0) * 0.05) * (1.0 - ov * 0.5);
-    col = mix(col, vec3(0.93, 0.93, 0.90) * seas * (0.75 + 0.25 * limb), disc * (1.0 - ov));
+    // Moonlight, with no moon: cool light from up and to the right.
+    float wide = exp(-length((uv - vec2(asp * 0.84, 0.98)) * vec2(0.7, 1.0)) * 2.2);
+    col = mix(col, vec3(0.42, 0.47, 0.68), wide * 0.55 * (1.0 - ov * 0.6));
   } else {
     // The sun: warm light from up and to the right, with peach patches, and no disc.
     float wide = exp(-length((uv - vec2(asp * 0.84, 0.98)) * vec2(0.7, 1.0)) * 2.0);
@@ -575,7 +579,7 @@ void main() {
   // soft masses with little detail; clear and partly cloudy skies get detailed clouds.
   float z = 1.0 / (v * 0.85 + 0.18);
   vec2 p = vec2((uv.x - asp * 0.5) * z, z * 1.6);
-  float cover = clear * 0.22 + partly * 0.56 + is(2.0) * 0.88 + fog * 0.7 + rain * 0.92 + snow * 0.92 + storm * 0.97;
+  float cover = clear * 0.56 + partly * 0.74 + is(2.0) * 0.88 + fog * 0.7 + rain * 0.92 + snow * 0.92 + storm * 0.97;
   float f, f2, dens, lit;
   vec2 q;
   vec2 toSun = vec2(0.03, 0.16); // a step toward the light, up and to the right
@@ -598,7 +602,7 @@ void main() {
   vec3 shC = mix(vec3(0.58, 0.63, 0.72), vec3(0.42, 0.45, 0.5), ov) * (1.0 - heavy * 0.6);
   if (light < 0.5 && night < 0.5) { litC *= 0.78; shC *= 0.75; }
   shC *= mix(vec3(1.0), vec3(0.92, 0.9, 1.1), storm); litC *= mix(vec3(1.0), vec3(0.85, 0.84, 0.95), storm); // storms: a cool violet cast
-  vec3 cc = mix(mix(shC, litC, lit), mix(vec3(0.045, 0.05, 0.06), vec3(0.24, 0.26, 0.32), lit), night);
+  vec3 cc = mix(mix(shC, litC, lit), mix(mix(vec3(0.045, 0.05, 0.06), vec3(0.08, 0.09, 0.15), clear + partly), mix(vec3(0.24, 0.26, 0.32), vec3(0.3, 0.32, 0.42), clear + partly), lit), night);
   // Thin edges glow toward the light (a silver lining), and far clouds fade into the haze.
   cc += (1.0 - night) * (1.0 - ov) * vec3(1.0, 0.92, 0.8) * exp(-d * 5.0) * (1.0 - dens) * 0.9;
   cc = mix(cc, hor, pow(1.0 - v, 3.0) * 0.6);
@@ -1175,22 +1179,22 @@ function wxKind(w = wx) {
 // sky and the top right corner. By day per mode, and dark mode's at night.
 const SKY_TONES = {
   dark: {
-    sun: ['#636f83', '#6d829a', '#676875', '#8d807a'], partly: ['#5e687a', '#687788', '#5b6272', '#77787f'],
+    sun: ['#727c8e', '#70859b', '#767986', '#9f958f'], partly: ['#727b88', '#707d8d', '#707784', '#929397'],
     cloudy: ['#52575f', '#5f656c', '#41464e', '#3e424a'], fog: ['#4f555d', '#646a72', '#363b43', '#383c44'],
-    rain: ['#3c3f44', '#404449', '#303338', '#2b2e32'], snow: ['#4f596d', '#545f75', '#454e61', '#424b5f'],
+    rain: ['#3c3f44', '#404449', '#303338', '#2b2e32'], snow: ['#4f596c', '#545f74', '#454e61', '#424b5f'],
     storm: ['#2e3037', '#313338', '#26272e', '#212328'],
   },
   night: {
-    sun: ['#0a0e1b', '#0b1221', '#070a13', '#111520'], partly: ['#10141d', '#10141f', '#0f1219', '#181c25'],
-    cloudy: ['#131519', '#14161b', '#0f1115', '#101216'], fog: ['#101215', '#141519', '#0b0c0f', '#0d0f13'],
-    rain: ['#14161b', '#15161a', '#111317', '#111318'], snow: ['#15171b', '#16171b', '#121418', '#121419'],
-    storm: ['#16181d', '#16181c', '#13151a', '#13151a'],
+    sun: ['#20243c', '#181c38', '#24283c', '#333854'], partly: ['#24273b', '#1c1f32', '#262a3b', '#363b51'],
+    cloudy: ['#171920', '#15171c', '#171a22', '#1a1d27'], fog: ['#14161b', '#14151a', '#14161e', '#181b26'],
+    rain: ['#181a21', '#15171c', '#181b24', '#1b1e28'], snow: ['#17191e', '#16171c', '#171920', '#191b23'],
+    storm: ['#191b22', '#17191e', '#1a1d25', '#1c1f29'],
   },
   light: {
-    sun: ['#95add4', '#c5d9ec', '#7c94c2', '#9eaac0'], partly: ['#a3b5d1', '#c7d5e3', '#8da0c4', '#a6b3cc'],
+    sun: ['#a6b9d8', '#c6daeb', '#94a7cb', '#b9c1d1'], partly: ['#b1bdd0', '#c7d3e0', '#a1adc6', '#c1c7d2'],
     cloudy: ['#b0b6c0', '#c6cbd4', '#a0a8b4', '#a1a9b5'], fog: ['#bec5cf', '#dde3eb', '#9fa6b3', '#a2a9b6'],
-    rain: ['#959aa3', '#a9adb4', '#868c96', '#868c95'], snow: ['#b3bed2', '#c1cbdf', '#a5b0c7', '#a6b1c8'],
-    storm: ['#818593', '#9497a1', '#757987', '#747986'],
+    rain: ['#959aa3', '#a9adb4', '#868c96', '#868c95'], snow: ['#b3bdd2', '#c0cade', '#a5b0c7', '#a6b1c8'],
+    storm: ['#818593', '#9497a1', '#757987', '#747985'],
   },
 };
 // Colors for each kind of weather, per mode: background, then three (see skyParts).
