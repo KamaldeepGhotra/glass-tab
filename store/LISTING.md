@@ -24,15 +24,16 @@ Dashboard: <https://chrome.google.com/webstore/devconsole>, then click **Glass T
 
 If the dashboard says it can't submit, click **Why can't I submit?** at the top. It lists the boxes that are empty.
 
-**Current version:** 1.1.7, zip `store/glass-tab-1.1.7.zip`.
+**Current version:** 1.1.8, zip `store/glass-tab-1.1.8.zip`. (1.1.8 replaces 1.1.7, which was
+submitted before the new Weather wallpaper sky was finished.)
 **Since the last listing update (1.1.6):** the search bar shows your recent tabs when it opens,
 does things to the tab you're on (close, reopen, pin, mute, copy link, new tab) and has a short
 tutorial (What's new, the setup tour, or type ?). Greeting options: the message (Good morning, Hello,
-your own words and more), font and color. Fixed: the Weather wallpaper switched to another
-wallpaper by itself after every new tab. Fixed: the search bar shortcut did nothing on pages
+your own words and more), font and color. Fixed: the search bar shortcut did nothing on pages
 that were still loading or showing a dialog, and on Chrome's own pages (there it now opens on a new tab).
 A new look for the Weather wallpaper: a real-looking sky instead of drawn shapes, with soft
-clouds, fine rain, snow falling at different depths, and moonlight and stars at night.
+clouds (a few even on clear days), fine rain, snow falling at different depths, and an indigo
+night sky with moonlight, stars sized to the screen and moonlit clouds.
 Drop a photo on the new tab to make it the wallpaper. Weather: the Weather wallpaper turns to
 night right at sunset, clear night hours show a moon, "mainly clear" reads Mostly clear, and
 offline weather no longer lists hours that have passed.
