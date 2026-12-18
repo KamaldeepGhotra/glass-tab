@@ -896,6 +896,8 @@ const DEFAULTS = {
   topColor: { dark: '#282828', light: '#eef2f9' }, // the 'own' color, per mode; starts as Chrome's
   blur: 18, tint: 10, liquid: true, solidGlass: false, tiles: true,
   clockStyle: 'clear', clockFont: 'tall', clockSize: 140, clockColor: 'white', clockColorLight: 'ink', hour24: false,
+  searchStyle: 'standard', // 'standard' (follows Glass) | 'match' (the clock's style and color) | 'solid' | 'clear' | 'frost'
+  editButton: true, // the Edit button in the corner; pressing and holding works either way
   name: '', greeting: true, greetingSize: 22,
   greetingStyle: 'time', greetingText: '', greetingFont: 'page', greetingColor: 'text', greetingColorLight: 'text', // 'text' follows the page's text color
   quote: 'caption', // 'off' | 'caption' | 'widget'
@@ -914,6 +916,7 @@ const DEFAULTS = {
 };
 const COUNTDOWN_MAX = 5;
 const CLOCKS_MAX = 6, WP_AUTO = ['off', 'daily'], TOP_BARS = ['chrome', 'theme', 'match', 'own', 'off'];
+const SEARCH_STYLES = { standard: 'Standard', match: 'Matches clock', solid: 'Solid', clear: 'Clear glass', frost: 'Frosted glass' };
 const validZone = (tz) => { try { return typeof tz === 'string' && !!new Intl.DateTimeFormat('en', { timeZone: tz }); } catch { return false; } };
 // Where "Share an idea" and the page after uninstalling go. Keep in step with background.js.
 const FEEDBACK_URL = 'https://github.com/KamaldeepGhotra/glass-tab/issues/new';
@@ -969,6 +972,7 @@ function migrate(raw) {
     .map((c) => ({ name: String(c.name || '').slice(0, 40), tz: c.tz }));
   if (!WP_AUTO.includes(merged.wpAuto)) merged.wpAuto = 'off';
   if (!TOP_BARS.includes(merged.topBar)) merged.topBar = 'chrome';
+  if (!Object.hasOwn(SEARCH_STYLES, merged.searchStyle)) merged.searchStyle = 'standard';
   const top = (m) => (HEX.test(merged.topColor?.[m]) ? merged.topColor[m] : DEFAULTS.topColor[m]);
   merged.topColor = { dark: top('dark'), light: top('light') };
   const hexes = (a) => (Array.isArray(a) ? a.filter((x) => HEX.test(x)).slice(0, MAX_CLOCK_CUSTOM) : []);
@@ -1146,6 +1150,15 @@ function clockRgb(m) {
   if (key === 'match') return matchRgb(m);
   if (HEX.test(key)) return hexRgb(key);
   return (set.colors[key] || Object.values(set.colors)[0]).rgb;
+}
+// The search box's glass. Matching the clock takes its color too; solid then needs text
+// that reads on that color.
+const searchGlass = () => (S.searchStyle === 'match' ? S.clockStyle : S.searchStyle);
+function searchVars(m) {
+  if (S.searchStyle !== 'match') return { '--search-rgb': '255, 255, 255', '--search-solid': 'var(--solid-bg)', '--search-fg': 'var(--fg)' };
+  const rgb = clockRgb(m), [r, g, b] = rgb.split(',').map(Number);
+  const onColor = 0.299 * r + 0.587 * g + 0.114 * b > 140 ? '#111' : '#fff';
+  return { '--search-rgb': rgb, '--search-solid': `rgb(${rgb})`, '--search-fg': S.clockStyle === 'solid' ? onColor : 'var(--fg)' };
 }
 // The greeting's color: the page's text color, the clock's, or one picked like the clock's.
 function greetingColor(m) {
@@ -1357,7 +1370,7 @@ function varsFor(m) {
     '--wave': skyShader(p) ? skyURL(p) : layered(p) ? waveURL(p) : p.scene === 'lamp' ? lampURL(p) : 'none', '--blob-display': layered(p) || p.photo || p.scene === 'lamp' ? 'none' : 'block', '--photo-display': p.photo ? 'block' : 'none',
     '--blur': `${S.blur}px`, '--tint': String(S.tint / 100),
     '--clock-font': f.stack, '--clock-weight': String(weight), '--clock-size': `${S.clockSize}px`, '--greeting-size': `${S.greetingSize}px`,
-    '--clock-rgb': clockRgb(m),
+    '--clock-rgb': clockRgb(m), ...searchVars(m),
     '--greeting-font': gf.stack, '--greeting-weight': String(Math.max(400, gf.weight)), '--greeting-color': greetingColor(m),
   };
 }
@@ -1374,6 +1387,7 @@ function applyLook() {
   if (photoShown !== photoData) { photoShown = photoData; root.style.setProperty('--photo', photoData ? `url("${photoData}")` : 'none'); }
   root.className = `${base}${lookMode(m) === 'light' ? ' light' : ''}`;
   $('#clock').className = `${S.clockStyle}${(FONTS[S.clockFont] || FONTS.tall).variable ? ' rim' : ''}`;
+  $('#search').dataset.glass = searchGlass();
   const p = presetFor(m);
   drawWaves(moving() && layered(p) && !skyShader(p) ? p : null);
   lava = p.scene === 'lava';
@@ -3032,6 +3046,7 @@ liquid($('#search'));
 // Dragging uses pointer events (not HTML drag and drop): the widget follows the
 // pointer and the others move out of the way live, like the iOS home screen.
 let drag = null;
+let dragMoved = false; // the click that ends a drag (or the hold that started editing) isn't a click on the widget
 
 function place(e) {
   // Widgets sit in <main>, which is zoomed on big screens; a transform there is zoomed too.
@@ -3040,7 +3055,7 @@ function place(e) {
 }
 function startDrag(el, e) {
   const base = el.getBoundingClientRect();
-  drag = { el, id: e.pointerId, offX: e.clientX - base.left, offY: e.clientY - base.top, base, last: null };
+  drag = { el, id: e.pointerId, x: e.clientX, y: e.clientY, offX: e.clientX - base.left, offY: e.clientY - base.top, base, last: null };
   el.classList.add('dragging');
   try { el.setPointerCapture(e.pointerId); } catch {}
   place(e);
@@ -3048,6 +3063,7 @@ function startDrag(el, e) {
 function moveDrag(e) {
   if (!drag || e.pointerId !== drag.id) return;
   const { el } = drag;
+  if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 5) dragMoved = true;
   place(e);
   el.style.pointerEvents = 'none';
   const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.widget');
@@ -3079,6 +3095,7 @@ function renderWidgets() {
   todoViews.clear();
   clockViews.clear();
   $('#widgets').replaceChildren(...S.layout.map(buildWidget));
+  if (editing) markEditable();
   renderedAt = Date.now();
   renderedDay = new Date().toDateString();
 }
@@ -3095,8 +3112,127 @@ function setEditing(on) {
   editing = on;
   document.body.classList.toggle('editing', on);
   $('#doneEdit').hidden = !on;
-  if (on) $('#panel').hidden = true;
+  if (on) { setPanel(false); if ($('main').contains(document.activeElement)) document.activeElement.blur(); }
+  else closeEditor();
+  markEditable();
 }
+
+// ---------- click to edit ----------
+// While editing, clicking something on the page opens its settings beside it. They are the
+// same controls as in Customize: the section moves into the popover, and goes back after.
+const EDITABLE = [
+  { sel: '#clock', group: 'clock' },
+  { sel: '#greeting', group: 'greeting' },
+  { sel: '#date', group: 'greeting' },
+  { sel: '#quoteCaption', group: 'greeting' },
+  { sel: '#search', group: 'search' },
+  { sel: '#widgets [data-k="quote"]', group: 'greeting' },
+  ...['todo', 'calendar', 'weather'].map((k) => ({ sel: `#widgets [data-k="${k}"]`, group: k })),
+];
+let edited = null; // { group, sel or point, el: the section, home: where it goes back, open, more }
+// Lets the keyboard reach what can be edited, and shows which one is selected.
+function markEditable() {
+  for (const { sel, group } of EDITABLE) {
+    const el = $(sel);
+    if (!el) continue;
+    el.classList.toggle('editable', editing);
+    el.classList.toggle('selected', edited?.sel === sel);
+    if (editing) el.setAttribute('tabindex', '0'); else el.removeAttribute('tabindex');
+    if (editing) el.setAttribute('aria-label', `Edit ${groupName($(`.group[data-group="${group}"]`)).toLowerCase()}`); else el.removeAttribute('aria-label');
+  }
+  $('#q').tabIndex = editing ? -1 : 0;
+  // Its widget was just removed, so there's nothing left to set up.
+  if (edited?.sel && WIDGETS[edited.group] && !$(edited.sel)) closeEditor();
+}
+function openEditor(group, { sel, point }) {
+  if (edited?.group !== group) {
+    closeEditor();
+    const el = $(`#panel .group[data-group="${group}"]`), home = document.createComment(group);
+    const more = ['clock', 'greeting'].includes(group) ? el.querySelector('.more') : null;
+    edited = { group, el, home, open: el.open, more };
+    el.replaceWith(home);
+    $('#editorBody').replaceChildren(el);
+    el.open = true;
+    if (more) more.open = true; // the popover is only about this, so nothing is folded away
+    $('#editorTitle').textContent = groupName(el);
+  }
+  Object.assign(edited, { sel, point });
+  $('#editor').hidden = false;
+  $('#editorBody').scrollTop = 0;
+  markEditable();
+  placeEditor();
+}
+function closeEditor() {
+  if (!edited) return;
+  const { el, home, open, more, sel } = edited;
+  const hadFocus = $('#editor').contains(document.activeElement);
+  if (hadFocus) document.activeElement.blur(); // saves a field still being typed in
+  edited = null;
+  el.open = open;
+  if (more) more.open = false;
+  home.replaceWith(el);
+  $('#editor').hidden = true;
+  markEditable();
+  if (hadFocus && editing && sel) $(sel)?.focus({ preventScroll: true });
+}
+// Beside the page's middle column if there's room, so it covers nothing; otherwise right beside
+// what's being edited, or under or over it.
+function placeEditor() {
+  if (!edited) return;
+  const box = edited.sel ? $(edited.sel)?.getBoundingClientRect() : new DOMRect(...edited.point, 0, 0);
+  if (!box || (edited.sel && !box.height)) return; // just hidden from the popover itself: stay put
+  const pop = $('#editor'), w = pop.offsetWidth, ht = pop.offsetHeight, gap = 16;
+  const inX = (x) => Math.max(gap, Math.min(innerWidth - w - gap, x)), inY = (y) => Math.max(gap, Math.min(innerHeight - ht - gap, y));
+  let left = inX(box.left + box.width / 2 - w / 2), top;
+  const col = edited.sel && $('#search').getBoundingClientRect(), onLeft = col && box.left + box.width / 2 < col.left + col.width / 2 - 1;
+  if (col && onLeft && col.left - gap - w >= gap) { left = col.left - gap - w; top = inY(box.top); }
+  else if (col && col.right + gap + w + gap <= innerWidth) { left = col.right + gap; top = inY(box.top); }
+  else if (box.right + gap + w + gap <= innerWidth) { left = box.right + gap; top = inY(box.top); }
+  else if (box.left - gap - w >= gap) { left = box.left - gap - w; top = inY(box.top); }
+  else if (box.bottom + gap + ht + gap <= innerHeight) top = box.bottom + gap;
+  else top = inY(box.top - gap - ht);
+  Object.assign(pop.style, { left: `${left}px`, top: `${top}px` });
+}
+// A drag that ends over something else has no click, so each press starts fresh.
+document.addEventListener('pointerdown', () => { dragMoved = false; }, true);
+$('#editorClose').addEventListener('click', closeEditor);
+// Not on every step of a slider: the popover would slide out from under the pointer.
+$('#editor').addEventListener('change', placeEditor);
+new ResizeObserver(placeEditor).observe($('#editor'));
+addEventListener('resize', placeEditor);
+$('main').addEventListener('scroll', placeEditor);
+// Capture, so it looks at what was clicked before the click redraws it.
+document.addEventListener('click', (e) => {
+  if (!editing || e.target.closest('#editor, .wctl, #doneEdit, #toast')) return;
+  if (dragMoved) { dragMoved = false; return; }
+  const hit = EDITABLE.find(({ sel }) => e.target.closest(sel));
+  if (hit) { openEditor(hit.group, hit); return; }
+  const wasOpen = !!edited;
+  closeEditor();
+  // A click on the empty wallpaper first puts away an open popover, then edits the wallpaper.
+  if (!wasOpen && e.target.matches('html, body, main, #widgets')) openEditor('wallpaper', { point: [e.clientX, e.clientY] });
+}, true);
+document.addEventListener('keydown', (e) => {
+  if (!editing || (e.key !== 'Enter' && e.key !== ' ')) return;
+  const hit = EDITABLE.find(({ sel }) => e.target.matches(sel));
+  if (!hit) return;
+  e.preventDefault();
+  openEditor(hit.group, hit);
+  $('#editor').focus();
+});
+$('#editBtn').addEventListener('click', () => setEditing(true));
+
+// Press and hold the clock, greeting or search box to start editing it. Widgets have their own below.
+let hold = null;
+const endHold = () => { clearTimeout(hold?.timer); hold = null; };
+$('main').addEventListener('pointerdown', (e) => {
+  if (editing || e.button !== 0) return;
+  const hit = EDITABLE.find(({ sel }) => !sel.startsWith('#widgets') && e.target.closest(sel));
+  if (!hit || (hit.group === 'search' && $('#q').value)) return; // holding on typed text is for the text
+  hold = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { hold = null; getSelection().removeAllRanges(); setEditing(true); openEditor(hit.group, hit); }, 500) };
+});
+addEventListener('pointermove', (e) => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 8) endHold(); });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, endHold);
 
 // Press and hold a widget to start editing, then keep holding to drag it, like iOS.
 // While editing, any widget can be dragged straight away.
@@ -3112,7 +3248,7 @@ grid.addEventListener('pointerdown', (e) => {
     return;
   }
   if (e.target.closest('input, button')) return;
-  press = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { press = null; setEditing(true); startDrag(w, e); }, 500) };
+  press = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { press = null; setEditing(true); startDrag(w, e); dragMoved = true; }, 500) };
 });
 grid.addEventListener('pointermove', (e) => {
   if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { clearTimeout(press.timer); press = null; }
@@ -3179,6 +3315,7 @@ if (location.hash === '#bar') {
 // ---------- settings panel ----------
 // Opens Customize on one group, with a field in it focused.
 function setPanel(open) {
+  if (open && editing) setEditing(false); // gives back the section the popover borrowed
   if (open && $('#panelFilter').value) { $('#panelFilter').value = ''; filterPanel(''); }
   $('#panel').hidden = !open;
   $('#gear').setAttribute('aria-expanded', String(open));
@@ -3284,7 +3421,7 @@ function buildPanel() {
   groups.forEach((d) => {
     d.open = open.includes(d.dataset.group);
     d.addEventListener('toggle', () => {
-      if (filterOpen) return; // searching opens sections for a moment; don't remember those
+      if (filterOpen || edited?.el === d) return; // searching opens sections for a moment; don't remember those
       const now = [...groups].filter((g) => g.open).map((g) => g.dataset.group);
       try { localStorage.setItem('glassTabGroups', JSON.stringify(now)); } catch {}
     });
@@ -3300,6 +3437,7 @@ function buildPanel() {
     $('#fonts').append(h('button', { 'data-key': key, style: `font-family: ${f.stack.replaceAll('"', "'")}`, onclick: () => { S.clockFont = key; update(); } }, f.name));
   }
   $('#styles').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { S.clockStyle = b.dataset.style; update(); }));
+  $('#searchStyles').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { S.searchStyle = b.dataset.style; update(); }));
   for (const key of Object.keys(GREETINGS)) {
     $('#greetingStyles').append(h('button', { 'data-key': key, onclick: () => { S.greetingStyle = key; update(); if (key === 'custom') $('#greetingText').focus(); } }));
   }
@@ -3330,6 +3468,7 @@ function buildPanel() {
   bind('#solid', 'solidGlass', 'checked');
   bind('#tiles', 'tiles', 'checked');
   bind('#hour24', 'hour24', 'checked');
+  bind('#editButton', 'editButton', 'checked');
   bind('#blur', 'blur', 'value', Number);
   bind('#speed', 'speed', 'value', Number);
   $('#clockMatch button').addEventListener('click', () => { S[modeSet().colorKey] = 'match'; update(); });
@@ -3387,6 +3526,7 @@ function buildPanel() {
   // Esc closes whatever is open; / jumps to the search box (unless you're typing).
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (edited) { closeEditor(); return; }
       if (editing) setEditing(false);
       setPanel(false);
       closeToast();
@@ -3396,7 +3536,7 @@ function buildPanel() {
       return;
     }
     const t = e.target;
-    if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && tourStep < 0 && !t.isContentEditable && !t.closest?.('input, textarea, select')) {
+    if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && tourStep < 0 && !editing && !t.isContentEditable && !t.closest?.('input, textarea, select')) {
       e.preventDefault();
       $('#q').focus();
     }
@@ -3456,6 +3596,8 @@ const RESETS = {
   wallpaper: ['appearance', 'wallpaper', 'wallpaperLight', 'animated', 'fps', 'speed', 'wpColors', 'wpAuto', 'topBar', 'topColor'],
   glass: ['blur', 'tint', 'liquid', 'solidGlass', 'tiles'],
   clock: ['clockStyle', 'clockFont', 'clockSize', 'clockColor', 'clockColorLight', 'clockCustom', 'hour24'],
+  search: ['searchStyle'],
+  edit: ['editButton'],
   greeting: ['greeting', 'name', 'greetingSize', 'greetingStyle', 'greetingText', 'greetingFont', 'greetingColor', 'greetingColorLight', 'quote'],
   widgets: ['layout'],
   weather: ['city', 'units', 'useLocation', 'coords', 'coordsName'],
@@ -3473,7 +3615,7 @@ function resetGroup(g) {
   colorEditorFor = '';
   update();
   renderWidgets();
-  const name = groupName($(`#panel .group[data-group="${g}"]`));
+  const name = groupName($(`.group[data-group="${g}"]`));
   toast(`${name} reset`, () => {
     if (hadGoogle) setGlassGoogle(true); // first, so Chrome's prompt comes straight from the click
     Object.assign(S, before); colorEditorFor = ''; update(); renderWidgets();
@@ -3828,12 +3970,14 @@ function drawSummaries() {
   set('#sumWallpaper', `${p.name}${S.wpColors[wpColorKey(m, wallpaperKey(m))] ? ' (yours)' : ''} · ${S.appearance === 'auto' ? 'auto' : S.appearance} · ${fps}`);
   set('#sumGlass', `${S.solidGlass ? 'Less transparent' : S.liquid ? 'Liquid' : 'Frosted'}${S.tiles ? '' : ' · no widget tiles'}`);
   set('#sumClock', `${(FONTS[S.clockFont] || FONTS.tall).name} · ${{ solid: 'solid', clear: 'clear glass', frost: 'frosted' }[S.clockStyle]}`);
+  set('#sumSearch', SEARCH_STYLES[S.searchStyle]);
   set('#sumGreeting', `${S.greeting ? `"${greetingLine()}"` : 'Greeting off'} · quote ${{ off: 'off', caption: 'under clock', widget: 'widget' }[S.quote]}`);
   set('#sumTodo', todoSync ? `${SYNC[todoSync.provider].name}${syncProblem === 'signin' ? ' · sign in again' : ''}` : 'On this computer');
   const signedIn = calAccounts().map((k) => CAL_ACCOUNTS[k].name);
   set('#sumCalendar', [...signedIn, ...(calCount ? [`${calCount} linked`] : [])].join(' · ') || 'Not linked');
   set('#sumWeather', S.useLocation ? S.coordsName || 'Your location' : S.city || 'No city yet');
   set('#sumChrome', `Glass results ${googleOn ? 'on' : 'off'}`);
+  set('#sumEdit', S.editButton ? 'Button shown' : 'Press and hold');
   set('#sumBar', SHORTCUT);
   set('#sumBackup', 'Export or import');
   set('#sumFeedback', 'Ideas and bugs');
@@ -3867,6 +4011,8 @@ function syncPanel() {
   drawWidgetRows();
   $('#photoPick').textContent = photo ? 'Choose a different photo' : 'Use your own photo';
   mark('#styles', (b) => b.dataset.style === S.clockStyle);
+  mark('#searchStyles', (b) => b.dataset.style === S.searchStyle);
+  $('#searchNote').textContent = S.searchStyle === 'match' ? "Takes the clock's style and color, and changes with it." : S.searchStyle === 'standard' ? 'Follows the Glass settings.' : '';
   mark('#quoteModes', (b) => b.dataset.mode === S.quote);
   mark('#topBar', (b) => b.dataset.bar === S.topBar);
   $('#topBarNote').textContent = S.topBar === 'chrome' ? '' : S.topBar === 'theme' ? 'For the separate Glass Tab toolbar theme.' : "You may see a line where the page meets Chrome's top bar.";
@@ -3878,6 +4024,8 @@ function syncPanel() {
   $('#solid').checked = S.solidGlass;
   $('#tiles').checked = S.tiles;
   $('#hour24').checked = S.hour24;
+  $('#editButton').checked = S.editButton;
+  $('#editBtn').hidden = !S.editButton;
   $('#blur').value = S.blur;
   $('#speed').value = S.speed;
   $('#tint').value = S.tint;
@@ -4053,7 +4201,7 @@ const TOUR = [
   { el: widgetEl('sites'), when: () => placed('sites'), title: 'Top sites', text: 'The sites you visit most show up here. For sites you choose yourself, add the Pinned sites widget.' },
   { el: widgetEl('pinned'), when: () => placed('pinned'), title: 'Pinned sites', text: 'Add site keeps a site of your choice here. Hover over one and click × to remove it.' },
   { el: '#widgets', title: 'Tiles or see-through', text: 'Widgets can sit on glass tiles, or right on the wallpaper. Try both and keep the one you like. You can switch any time in Customize › Glass.', setup: 'tiles' },
-  { el: '#widgets', title: 'Move and resize', text: 'Press and hold any widget to move it. While editing, the S, M and L buttons change its size and × removes it. Removed something by mistake? Undo shows for a few seconds.' },
+  { el: '#widgets', title: 'Edit the page', text: 'Click Edit in the corner, or press and hold anything. Then click the clock, greeting, search box or wallpaper to change it, and drag widgets to move them. While editing, the S, M and L buttons change its size and × removes it. Removed something by mistake? Undo shows for a few seconds.' },
   { el: '#search', title: 'Search', text: `Search Google or type a website here. Press / to jump here. On any other site, press ${SHORTCUT} to bring up a glass search bar that also finds your tabs, does math and more.`, setup: 'bar' },
   { el: '#gear', title: 'Customize', text: 'This round button in the corner opens Customize: wallpapers (or your own photo), light or dark, motion, glass, the clock, widgets and more. The box at the top finds any setting.' },
   { when: () => !googleOn && ggState !== 'off', title: 'Make Google glass too', get text() { return GG_PITCH(); }, setup: 'google' },
@@ -4063,8 +4211,7 @@ const TOUR = [
 ];
 // What's new: one quiet line after an update, offered once to people who already took the
 // setup tour. Raise NEWS_ID (and change the line in newtab.html) when there's something new.
-const NEWS_ID = '1.1.9';
-$('#newsShortcut').textContent = SHORTCUT;
+const NEWS_ID = '1.1.10';
 let activeTour = TOUR;
 const tourSteps = () => activeTour.filter((s) => !s.when || s.when());
 let tourStep = -1;
@@ -4161,7 +4308,7 @@ function closeNews() {
 }
 $('#newsTipLook').addEventListener('click', () => {
   closeNews();
-  openBarTips();
+  setEditing(true);
 });
 $('#newsTipKeep').addEventListener('click', closeNews);
 $('#newsTipClose').addEventListener('click', closeNews);

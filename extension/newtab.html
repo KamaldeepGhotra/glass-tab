@@ -26,6 +26,11 @@
   </main>
 
   <button id="doneEdit" class="glass" hidden>Done</button>
+  <!-- While editing: the settings of whatever was clicked, borrowed from Customize (see openEditor). -->
+  <div id="editor" hidden role="dialog" aria-labelledby="editorTitle" tabindex="-1">
+    <div class="editor-head"><h2 id="editorTitle"></h2><button id="editorClose" class="linkish" aria-label="Close">×</button></div>
+    <div id="editorBody"></div>
+  </div>
 
   <div id="footerTip" class="glass" hidden>
     <span>For a cleaner look, <b>right-click the bar below</b> and choose <b>Hide footer on New Tab page</b>.</span>
@@ -33,8 +38,8 @@
   </div>
 
   <div id="newsTip" class="glass" hidden role="dialog" aria-labelledby="newsTitle">
-    <div class="news-head"><h2 id="newsTitle">New: do more from the search bar</h2><button id="newsTipClose" class="linkish" aria-label="Dismiss">×</button></div>
-    <p>Press <span id="newsShortcut">⌘⇧K</span> on any site to jump back to a recent tab, close, pin or mute the one you're on, convert units and more. Customize is simpler now, with three tabs, and the glow at the top of the page can match your wallpaper, be any color you like, or be off. Also new: an enhanced Weather wallpaper, and your own words, font and color for the greeting.</p>
+    <div class="news-head"><h2 id="newsTitle">New: click anything to edit it</h2><button id="newsTipClose" class="linkish" aria-label="Dismiss">×</button></div>
+    <p>Press and hold the clock, greeting, search box or a widget to start editing, or click <b>Edit</b> in the corner. Then click anything to change it right there. The search box can match your clock's glass too. Don't want the Edit button? Hide it in Customize › More.</p>
     <div class="news-btns"><button id="newsTipLook" class="chip primary">Try it</button><button id="newsTipKeep" class="linkish">Not now</button></div>
   </div>
 
@@ -89,6 +94,7 @@
     </div>
   </div>
 
+  <button id="editBtn" class="glass" title="Click anything on the page to change it">Edit</button>
   <button id="gear" class="glass" aria-label="Customize" aria-expanded="false">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
   </button>
@@ -177,6 +183,18 @@
           <div id="fonts" class="chips"></div>
           <label class="slider">Size <input type="range" id="size" min="64" max="200" step="2"></label>
         </details>
+      </details>
+
+      <details class="group" data-group="search" data-words="search bar box field glass style match clock solid clear frosted">
+        <summary><span>Search box</span><span class="sum" id="sumSearch"></span></summary>
+        <div id="searchStyles" class="chips">
+          <button data-style="match" title="The search box takes the clock's style and color, and changes with it">Match clock</button>
+          <button data-style="standard">Standard</button>
+          <button data-style="solid">Solid</button>
+          <button data-style="clear">Clear glass</button>
+          <button data-style="frost">Frosted glass</button>
+        </div>
+        <p class="note" id="searchNote" aria-live="polite"></p>
       </details>
 
       <details class="group" data-group="greeting" data-words="name hello quote greeting message date font color size">
@@ -285,6 +303,12 @@
     </div>
 
     <div class="tab" data-tab="more" hidden>
+      <details class="group" data-group="edit" data-words="edit button editing hide show corner press and hold long press">
+        <summary><span>Editing</span><span class="sum" id="sumEdit"></span></summary>
+        <label class="toggle"><input type="checkbox" id="editButton"> Show the Edit button</label>
+        <p class="note">You can always press and hold the clock, greeting, search box or a widget to start editing.</p>
+      </details>
+
       <details class="group" data-group="chrome" data-words="google search results glass chrome">
         <summary><span>Google</span><span class="sum" id="sumChrome"></span></summary>
         <label class="toggle"><input type="checkbox" id="glassGoogle"> Glass Google search results</label>

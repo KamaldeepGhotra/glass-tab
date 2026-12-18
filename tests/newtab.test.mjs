@@ -17,8 +17,8 @@ try {
   await evalIn(sid, `document.querySelector('#newsTipLook').click()`);
   await sleep(500);
   check('news button closes and is remembered', await evalIn(sid, `document.querySelector('#newsTip').hidden && localStorage.getItem('glassTabNews') === NEWS_ID`));
-  check('news button opens the search bar', await until(sid, `document.querySelector('glass-bar-host')?.style.display === 'block'`));
-  await evalIn(sid, `window.__glassBar.toggle(); 1`);
+  check('news button starts editing', await evalIn(sid, `editing`));
+  await evalIn(sid, `setEditing(false); 1`);
 
   // The glass bar on the new tab.
   await evalIn(sid, `toggleGlassBar(); 1`);
@@ -482,6 +482,98 @@ try {
     return out;
   })()`);
   check('date follows the greeting style', dateStyle === 'true true true', dateStyle);
+
+  // Click to edit, with real mouse clicks: Edit, then the thing itself opens its settings.
+  const at = (sel, dx = 0.5) => evalIn(sid, `(() => { const b = document.querySelector('${sel}').getBoundingClientRect(); return [b.left + b.width * ${dx}, b.top + b.height / 2]; })()`);
+  const mouse = (type, [x, y]) => c.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 }, sid);
+  const click = async (p) => { await mouse('mousePressed', p); await mouse('mouseReleased', p); await sleep(150); };
+  const key = async (k) => { for (const type of ['keyDown', 'keyUp']) await c.send('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: { Escape: 27, Enter: 13 }[k] }, sid); await sleep(150); };
+  const shown = () => evalIn(sid, `(() => { const p = document.querySelector('#editor'), b = p.getBoundingClientRect(); return p.hidden ? '' : document.querySelector('#editorBody > .group').dataset.group + (b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight ? '' : ' off screen'); })()`);
+  await evalIn(sid, `closeToast(); setPanel(false); window.editWas = JSON.stringify(S); S.layout = tidyLayout(['weather', 'todo', 'focus']); S.quote = 'caption'; S.greeting = true; S.hour24 = false; update(); renderWidgets(); document.querySelector('main').scrollTop = 0; 1`);
+  const order = () => evalIn(sid, `[...document.querySelectorAll('#panel .group')].map((g) => g.dataset.group + g.open).join()`);
+  const groupsBefore = await order();
+  await click(await at('#editBtn'));
+  check('Edit starts editing', await evalIn(sid, `editing && !document.querySelector('#doneEdit').hidden`));
+  const opened = [];
+  for (const [sel, group] of [['#clock', 'clock'], ['#greeting', 'greeting'], ['#date', 'greeting'], ['#quoteCaption', 'greeting'], ['#search', 'search'], ['#widgets [data-k="weather"]', 'weather'], ['#widgets [data-k="todo"]', 'todo']]) {
+    await click(await at(sel, 0.2));
+    if ((await shown()) !== group) opened.push(`${sel}: ${await shown()}`);
+  }
+  check('clicking each thing opens its settings', opened.length === 0, opened.join(', '));
+  await click(await at('#widgets [data-k="focus"]', 0.2));
+  check('a widget with no settings closes the popover', (await shown()) === '');
+  await click([30, 400]);
+  check('the empty wallpaper opens the wallpaper settings', (await shown()) === 'wallpaper', await shown());
+  await click([30, 120]);
+  check('a click away closes the popover', (await shown()) === '' && await evalIn(sid, `editing`));
+
+  // Dragging a widget moves it and doesn't open its settings.
+  const from = await at('#widgets [data-k="weather"]', 0.2), to = await at('#widgets [data-k="todo"]', 0.2);
+  const wasFirst = await evalIn(sid, `S.layout.map((w) => w.k).join()`);
+  await mouse('mousePressed', from);
+  for (const f of [0.3, 0.6, 1]) await mouse('mouseMoved', [from[0] + (to[0] - from[0]) * f, from[1] + (to[1] - from[1]) * f]);
+  await mouse('mouseReleased', to); await sleep(200);
+  check('dragging a widget only moves it', (await shown()) === '' && (await evalIn(sid, `S.layout.map((w) => w.k).join()`)) !== wasFirst);
+
+  // The popover's controls work, and matching the clock follows its style and color.
+  await click(await at('#clock'));
+  await click(await at('#editor #styles [data-style="frost"]'));
+  check('the popover changes the clock', await evalIn(sid, `S.clockStyle === 'frost' && document.querySelector('#clock').classList.contains('frost')`));
+  await click(await at('#search', 0.2));
+  await click(await at('#editor #searchStyles [data-style="match"]'));
+  const match = await evalIn(sid, `(() => {
+    const el = document.querySelector('#search'), out = [], bg = () => getComputedStyle(el).backgroundColor, fg = () => getComputedStyle(document.querySelector('#q')).color;
+    if (el.dataset.glass !== 'frost') out.push('frost');
+    Object.assign(S, { appearance: 'dark', wallpaper: 'lights', clockStyle: 'solid', clockColor: 'mint' }); update();
+    if (el.dataset.glass !== 'solid' || bg() !== 'rgb(140, 236, 226)' || fg() !== 'rgb(17, 17, 17)') out.push('solid ' + bg() + fg());
+    S.clockColor = '#102040'; update();
+    if (bg() !== 'rgb(16, 32, 64)' || fg() !== 'rgb(255, 255, 255)') out.push('own color ' + bg() + fg());
+    S.searchStyle = 'standard'; update();
+    if (bg() === 'rgb(16, 32, 64)' || migrate({ searchStyle: 'nope' }).searchStyle !== 'standard') out.push('standard');
+    return out.join(', ');
+  })()`);
+  check('search box matches the clock', match === '', match);
+
+  // Esc closes the popover first, then editing; everything goes back into Customize.
+  await key('Escape');
+  const one = (await shown()) === '' && await evalIn(sid, `editing`);
+  await evalIn(sid, `document.querySelector('#clock').focus()`);
+  await key('Enter');
+  check('Enter opens the focused thing', (await shown()) === 'clock');
+  await key('Escape'); await key('Escape');
+  check('Esc closes the popover, then editing', one && await evalIn(sid, `!editing && !document.querySelector('#clock').hasAttribute('tabindex')`));
+  await sleep(200);
+  check('settings go back into Customize as they were', (await order()) === groupsBefore, await order());
+  // A city still being typed is kept when Done is clicked.
+  await click(await at('#editBtn'));
+  await click(await at('#widgets [data-k="weather"]', 0.2));
+  await evalIn(sid, `document.querySelector('#city').focus(); document.querySelector('#city').select()`);
+  await c.send('Input.insertText', { text: 'Paris' }, sid);
+  await click(await at('#doneEdit'));
+  check('a field being typed in is saved by Done', await evalIn(sid, `!editing && S.city === 'Paris'`));
+  // Press and hold.
+  // (Chrome slows timers in a tab behind others, so wait for it rather than a fixed time.)
+  await mouse('mousePressed', await at('#clock'));
+  const held = await until(sid, `editing`, 3000);
+  await mouse('mouseReleased', await at('#clock')); await sleep(150);
+  check('press and hold the clock edits it', held && (await shown()) === 'clock', await evalIn(sid, `document.visibilityState`));
+  await evalIn(sid, `openPanelAt('weather', '#city'); 1`);
+  check('opening Customize ends editing', await evalIn(sid, `!editing && document.querySelector('#editor').hidden && !!document.querySelector('#panel [data-group="clock"]')`));
+  // The Edit button can be hidden; pressing and holding still works.
+  const hide = await evalIn(sid, `(() => {
+    const btn = document.querySelector('#editBtn'), box = document.querySelector('#editButton'), out = [];
+    if (!btn.offsetWidth || !box.checked) out.push('starts shown');
+    box.click();
+    if (btn.offsetWidth || S.editButton) out.push('hides');
+    return out.join(', ');
+  })()`);
+  await evalIn(sid, `setPanel(false); 1`);
+  await mouse('mousePressed', await at('#greeting'));
+  const heldToo = await until(sid, `editing`, 3000);
+  await mouse('mouseReleased', await at('#greeting')); await sleep(150);
+  await evalIn(sid, `setEditing(false); 1`);
+  check('Edit button can be hidden', hide === '' && heldToo && await evalIn(sid, `!document.querySelector('#editBtn').offsetWidth`), hide);
+  await evalIn(sid, `setPanel(false); S = JSON.parse(window.editWas); renderAll(); save(); 1`);
 
   // New user: the tour comes first and covers the news.
   const fresh = await openTab(page);

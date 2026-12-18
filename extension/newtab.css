@@ -150,6 +150,24 @@ main { zoom: var(--ui-scale, 1); height: 100%; display: flex; flex-direction: co
 #search input::placeholder { color: rgba(var(--ink), .6); }
 #search:focus-within { box-shadow: inset 0 1px 0 var(--shine), 0 10px 30px var(--drop), 0 0 0 3px rgba(var(--ink), .12); }
 
+/* The search box in one of the clock's styles (Customize > Search box). Same gradients as
+   the clock's, but fainter, since there's text on top. Standard has none of these, and
+   Reduce transparency wins over the glass ones. */
+#search[data-glass="solid"] { background: var(--search-solid); backdrop-filter: none; color: var(--search-fg); }
+#search[data-glass="solid"] input { color: inherit; }
+#search[data-glass="solid"] input::placeholder { color: inherit; opacity: .68; }
+html:not(.solid) #search[data-glass="clear"] {
+  background: linear-gradient(170deg, rgba(var(--search-rgb), .26) 0%, rgba(var(--search-rgb), .07) 45%, rgba(var(--search-rgb), .03) 60%, rgba(var(--search-rgb), .16) 100%);
+  border: 1.5px solid rgba(var(--search-rgb), .55);
+  backdrop-filter: blur(3px) saturate(170%);
+}
+html.liquid:not(.solid) #search[data-glass="clear"] { backdrop-filter: blur(3px) var(--lq, saturate(100%)) saturate(170%); }
+html:not(.solid) #search[data-glass="frost"] {
+  background: linear-gradient(170deg, rgba(var(--search-rgb), .34) 0%, rgba(var(--search-rgb), .18) 50%, rgba(var(--search-rgb), .24) 100%);
+  border-color: rgba(var(--search-rgb), .6);
+  backdrop-filter: blur(max(var(--blur), 16px)) saturate(150%);
+}
+
 /* Widget grid: every widget snaps to cells, so any layout stays tidy */
 #widgets {
   display: grid;
@@ -180,6 +198,31 @@ main { zoom: var(--ui-scale, 1); height: 100%; display: flex; flex-direction: co
 .editing .widget > :not(.wctl) { pointer-events: none; }
 @keyframes jiggle { from { transform: rotate(-.6deg); } to { transform: rotate(.6deg); } }
 @media (prefers-reduced-motion: reduce) { .editing .widget { animation: none; outline: 1px dashed rgba(var(--ink), .5); } }
+/* Click to edit: what can be clicked is outlined, and its settings open beside it. */
+.editing :is(#clock, #greeting, #date, #quoteCaption, #search) { cursor: pointer; user-select: none; border-radius: 18px; outline: 1.5px dashed transparent; outline-offset: 6px; transition: outline-color .15s; }
+.editing #search { border-radius: 28px; }
+/* An outline takes clicks too: the clock's mustn't cover the lines right above and below it. */
+.editing :is(#greeting, #date, #quoteCaption) { position: relative; z-index: 1; outline-offset: 2px; border-radius: 8px; }
+.editing #search > * { pointer-events: none; }
+.editing .editable:is(#clock, #greeting, #date, #quoteCaption, #search, .widget):is(:hover, :focus-visible) { outline-color: rgba(var(--ink), .55); }
+.editing .editable.selected:is(#clock, #greeting, #date, #quoteCaption, #search, .widget) { outline: 2px solid rgba(var(--ink), .8); }
+/* The clock's lines sit close above and below, so its outline is drawn inside its tall line box. */
+.editing #clock { position: relative; outline: 0 !important; }
+.editing #clock::after { content: ''; position: absolute; inset: 6px -14px; border: 1.5px dashed transparent; border-radius: 18px; pointer-events: none; transition: border-color .15s; }
+.editing #clock:is(:hover, :focus-visible)::after { border-color: rgba(var(--ink), .55); }
+.editing #clock.selected::after { border: 2px solid rgba(var(--ink), .8); }
+.editing .widget.selected { animation: none; }
+.editing :is(#gear, #editBtn) { display: none; }
+#editor { position: fixed; z-index: 7; width: 320px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; border-radius: 24px; padding: 14px 0 0; background: var(--panel-bg); backdrop-filter: blur(30px) saturate(160%); border: 1px solid var(--edge); box-shadow: inset 0 1px 0 var(--shine), 0 20px 50px var(--drop); font-size: 13px; outline: 0; animation: editorIn .18s ease-out; }
+#editor[hidden] { display: none; }
+@keyframes editorIn { from { opacity: 0; transform: scale(.96); } }
+@media (prefers-reduced-motion: reduce) { #editor { animation: none; } }
+.solid #editor { background: var(--panel-solid); backdrop-filter: none; }
+.editor-head { display: flex; align-items: center; justify-content: space-between; padding: 0 18px 8px; }
+#editorClose { margin: 0; font-size: 18px; line-height: 1; padding: 0 4px; }
+#editorBody { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 18px 8px; }
+#editorBody > .group { border: 0; margin: 0; }
+#editorBody > .group > summary, #editorBody > :is([data-group="clock"], [data-group="greeting"]) .more > summary { display: none; }
 .wctl { display: none; position: absolute; top: 8px; right: 8px; gap: 4px; z-index: 1; }
 .editing .wctl { display: flex; }
 .wctl > button, .wctl .sizes button { border: 0; border-radius: 999px; background: var(--on-bg); color: var(--on-fg); font: inherit; font-size: 11px; font-weight: 600; padding: 2px 8px; cursor: pointer; }
@@ -331,6 +374,8 @@ main { zoom: var(--ui-scale, 1); height: 100%; display: flex; flex-direction: co
 
 /* Settings */
 #gear { position: fixed; right: 20px; bottom: 20px; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; opacity: .75; transition: opacity .2s; }
+#editBtn { position: fixed; right: 74px; bottom: 20px; height: 44px; padding: 0 18px; border-radius: 22px; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; opacity: .75; transition: opacity .2s; }
+#editBtn:hover { opacity: 1; }
 #gear:hover, #gear[aria-expanded="true"] { opacity: 1; }
 #panel {
   /* Runs from just under Chrome's top bar down to the button; groups scroll inside. */
@@ -361,9 +406,9 @@ main { zoom: var(--ui-scale, 1); height: 100%; display: flex; flex-direction: co
 /* A widget's setup, under its row in the Widgets tab. */
 .group.setup { border-top: 0; margin: 0 0 4px 21px; }
 .group.setup > summary { font-size: 12px; font-weight: 400; padding: 2px 2px 6px; }
-#panel h2 { margin: 0; font-size: 16px; font-weight: 600; }
-#panel h3 { margin: 0 0 8px; font-size: 12px; font-weight: 500; opacity: .7; }
-#panel h3.sub { margin-top: 6px; }
+#panel h2, #editor h2 { margin: 0; font-size: 16px; font-weight: 600; }
+#panel h3, #editor h3 { margin: 0 0 8px; font-size: 12px; font-weight: 500; opacity: .7; }
+#panel h3.sub, #editor h3.sub { margin-top: 6px; }
 #panel section { padding: 12px 0; border-top: 1px solid rgba(var(--ink), .08); }
 /* Groups fold up; the closed row shows what's set, so nothing needs opening to check it. */
 .group { border-top: 1px solid rgba(var(--ink), .08); }
@@ -389,7 +434,7 @@ main { zoom: var(--ui-scale, 1); height: 100%; display: flex; flex-direction: co
 .colors-box .linkish { margin: 0; }
 .swatches button.custom { position: relative; }
 .swatches button.custom::after { content: ''; position: absolute; right: -2px; top: -2px; width: 9px; height: 9px; border-radius: 50%; background: var(--fg); box-shadow: 0 0 0 2px var(--panel-solid); }
-#panel a { color: var(--fg); }
+#panel a, #editor a { color: var(--fg); }
 .swatches { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .swatches button { width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
 .swatches.small button { width: 24px; height: 24px; }
@@ -407,11 +452,11 @@ textarea.fb::placeholder { color: rgba(var(--ink), .5); }
 .credit { margin-top: 8px; }
 
 /* One-time hint about hiding Chrome's new tab footer */
-#footerTip { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 20px; border-radius: 999px; font-size: 13px; z-index: 4; animation: tipIn .5s ease-out both; max-width: calc(100vw - 120px); }
+#footerTip { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 10px 12px 10px 20px; border-radius: 999px; font-size: 13px; z-index: 4; animation: tipIn .5s ease-out both; max-width: calc(100vw - 310px); }
 #footerTip[hidden], #newsTip[hidden] { display: none; }
 /* What's new: a small card with before and after pictures. Its corners follow the pictures
    inside (10px) plus its padding (16px). */
-#newsTip { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(600px, calc(100vw - 120px)); padding: 14px 16px 12px; border-radius: 26px; font-size: 13px; z-index: 4; animation: tipIn .5s ease-out both; }
+#newsTip { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(600px, calc(100vw - 310px)); padding: 14px 16px 12px; border-radius: 26px; font-size: 13px; z-index: 4; animation: tipIn .5s ease-out both; }
 .news-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #newsTip h2 { margin: 0; font-size: 15px; font-weight: 600; }
 #newsTip p { margin: 4px 0 10px; opacity: .85; line-height: 1.4; }
@@ -535,7 +580,7 @@ a.cal-ev:hover .cal-n, a.cal-one:hover .cal-next { text-decoration: underline; }
    well (WCAG AA, 4.5:1 for small text, checked on every light wallpaper). */
 .light .muted, .light .linkish, .light .cal-t { opacity: .8; }
 .light .cal-day { opacity: .78; }
-.light .widget h3, .light #panel h3 { opacity: .82; }
+.light .widget h3, .light #panel h3, .light #editor h3 { opacity: .82; }
 .light .todo li.done span { opacity: .72; }
 .light .site span { opacity: .9; }
 .light .note { opacity: .8; }

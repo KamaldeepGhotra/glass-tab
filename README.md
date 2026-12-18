@@ -18,7 +18,9 @@ Press **⌘⇧K** (Mac) or **Ctrl+Shift+K** (Windows/Linux) on any website, or c
 
 ## Layout
 
-Turn widgets on and pick their size under **Widgets** in settings. To move them, click **Edit layout** or press and hold any widget, drag it, then click **Done**. Edit mode also shows each widget's sizes and a × to remove it.
+Turn widgets on and pick their size under **Widgets** in settings. To move them, click **Edit** in the corner or press and hold any widget, drag it, then click **Done**. Edit mode also shows each widget's sizes and a × to remove it.
+
+While editing, click the clock, greeting, search box, wallpaper, or a To-do, Calendar or Weather widget to change its settings right there. The search box can match the clock's glass style and color.
 
 Widgets: weather, to-do, focus timer, top sites, pinned sites, recent tabs, quote, notes, countdown, calendar and world clocks. Each offers only the sizes where it shows something different.
 

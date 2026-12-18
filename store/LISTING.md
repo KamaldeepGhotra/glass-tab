@@ -24,7 +24,11 @@ Dashboard: <https://chrome.google.com/webstore/devconsole>, then click **Glass T
 
 If the dashboard says it can't submit, click **Why can't I submit?** at the top. It lists the boxes that are empty.
 
-**Current version:** 1.1.9, zip `store/glass-tab-1.1.9.zip`. It includes everything in 1.1.7 and 1.1.8.
+**Current version:** 1.1.10, zip `store/glass-tab-1.1.10.zip`.
+**New in 1.1.10:** click to edit. Edit in the corner, or pressing and holding the clock, greeting,
+search box or a widget, starts editing; clicking something then opens its settings beside it. The
+search box can match the clock's glass style and color, or have its own (Customize › Look › Search
+box). The Edit button can be hidden (Customize › More › Editing).
 **New in 1.1.9:** Customize has three tabs (Look, Widgets, More), less used settings fold away, notes
 are shorter, and each widget's setup sits under its own row. The glow at the top of the page can match
 the wallpaper, be your own color per mode, or be off (Customize › Look › Wallpaper).
@@ -80,6 +84,7 @@ Widgets that fit your day
 • Keep your own sites in Pinned sites, and open calendar events with a click
 • Widgets can sit on glass tiles or right on the wallpaper
 • Pick a size for each one, then press and hold to move them around
+• Click Edit, or press and hold, then click the clock, greeting, search box or wallpaper to change it right there
 • Keep your to-do list in Glass Tab, or show your Todoist list
 • Deleted something by mistake? Undo
 • A short setup tour on your first new tab
