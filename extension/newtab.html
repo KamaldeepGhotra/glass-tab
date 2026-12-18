@@ -94,6 +94,7 @@
     </div>
   </div>
 
+  <button id="updateBtn" class="glass" title="A new version of Glass Tab is ready" hidden>Update now</button>
   <button id="editBtn" class="glass" title="Click anything on the page to change it">Edit</button>
   <button id="gear" class="glass" aria-label="Customize" aria-expanded="false">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
@@ -324,6 +325,12 @@
       <details class="group" data-group="footer" data-words="chrome footer bottom bar hide">
         <summary><span>Chrome's footer</span><span class="sum">How to hide it</span></summary>
         <p class="note">Right-click the bar along the bottom and choose <b>Hide footer on New Tab page</b>.</p>
+      </details>
+
+      <details class="group" data-group="updates" data-words="update now new version check latest">
+        <summary><span>Updates</span><span class="sum" id="sumUpdates"></span></summary>
+        <button id="updateCheck" class="chip wide"></button>
+        <p class="note" id="updateNote" aria-live="polite">Chrome also updates Glass Tab by itself.</p>
       </details>
 
       <details class="group" data-group="backup" data-words="export import file save restore copy">

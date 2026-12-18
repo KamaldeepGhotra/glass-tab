@@ -4,7 +4,21 @@ importScripts('gg.js');
 // Nothing is sent from the extension. Keep in step with FEEDBACK_URL in newtab.js.
 chrome.runtime.setUninstallURL('https://github.com/KamaldeepGhotra/glass-tab/issues/new');
 
+// Chrome holds a downloaded update back while a new tab is open. Remember it, so the page
+// can offer Update now (see newtab.js).
+chrome.runtime.onUpdateAvailable.addListener(({ version }) => chrome.storage.local.set({ updateReady: version }));
+// Updating turns open new tabs into Chrome's own page (or closes them), so after Update now
+// they're loaded again.
+async function reopenTabs() {
+  const { updateTabs } = await chrome.storage.local.get('updateTabs');
+  await chrome.storage.local.remove(['updateReady', 'updateTabs']);
+  if (!updateTabs) return;
+  const back = await Promise.all(updateTabs.map((id) => chrome.tabs.update(id, { url: 'chrome://newtab/' }).catch(() => null)));
+  if (!back.some(Boolean)) await chrome.tabs.create({});
+}
+
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  reopenTabs();
   // Chrome keeps the copy of a registered content script from when it was registered,
   // so after an update re-register Glass Google to pick up the new google.js/css.
   if (reason === 'update' && (await chrome.permissions.contains({ origins: GG.origins }))) {

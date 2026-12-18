@@ -580,6 +580,34 @@ try {
   await evalIn(fresh.sid, `localStorage.clear(); location.reload()`);
   await sleep(2000);
   check('new user sees tour, not news', await evalIn(fresh.sid, `!document.querySelector('#tour').hidden && document.querySelector('#newsTip').hidden`));
+
+  // Updates: the button shows only for a newer version, and checking says what Chrome found.
+  const up = await evalIn(sid, `(async () => {
+    const q = (s) => document.querySelector(s), out = [], wait = () => new Promise((r) => setTimeout(r, 300));
+    if (!q('#updateBtn').hidden) out.push('shown without an update');
+    await chrome.storage.local.set({ updateReady: '1.0.9' }); await wait();
+    if (!q('#updateBtn').hidden) out.push('shown for an old version');
+    const real = chrome.runtime.requestUpdateCheck;
+    for (const [status, text] of [['no_update', 'latest'], ['throttled', 'limits'], ['update_available', 'Found']]) {
+      chrome.runtime.requestUpdateCheck = async () => ({ status });
+      q('#updateCheck').click(); await wait();
+      if (!q('#updateNote').textContent.includes(text)) out.push(status + ': ' + q('#updateNote').textContent);
+    }
+    chrome.runtime.requestUpdateCheck = real;
+    await chrome.storage.local.set({ updateReady: '99.0.0' }); await wait();
+    if (q('#updateBtn').hidden || q('#updateCheck').textContent !== 'Update now') out.push('not offered');
+    return out.join(', ');
+  })()`);
+  check('update offered when one is ready', up === '', up);
+  // Update now restarts Glass Tab and brings the new tab back, with settings kept. Last, as it ends every page.
+  // With developer mode off, Chrome would leave an unpacked extension off after its restart.
+  const ext = await openTab('chrome://extensions');
+  await evalIn(ext.sid, `new Promise((r) => chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }, r))`);
+  const nt = await openTab('chrome://newtab');
+  await evalIn(nt.sid, `localStorage.setItem('glassTabTour','1'); S.name = 'Kept'; save(); document.querySelector('#updateBtn').click(); 1`);
+  await sleep(4000);
+  const again = await c.attach(nt.t);
+  check('Update now brings the tab back', await until(again, `typeof S !== 'undefined' && S.name === 'Kept' && !!chrome.runtime?.id && document.querySelector('#updateBtn').hidden`, 8000), await evalIn(again, `location.href`));
 } catch (e) {
   check('run', false, e.message);
 }

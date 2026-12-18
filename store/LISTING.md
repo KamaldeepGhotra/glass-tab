@@ -29,6 +29,8 @@ If the dashboard says it can't submit, click **Why can't I submit?** at the top.
 search box or a widget, starts editing; clicking something then opens its settings beside it. The
 search box can match the clock's glass style and color, or have its own (Customize › Look › Search
 box). The Edit button can be hidden (Customize › More › Editing).
+Update now shows on the new tab when Chrome has an update waiting, and Customize › More › Updates
+checks for one. People first see it with the release after this one.
 **New in 1.1.9:** Customize has three tabs (Look, Widgets, More), less used settings fold away, notes
 are shorter, and each widget's setup sits under its own row. The glow at the top of the page can match
 the wallpaper, be your own color per mode, or be off (Customize › Look › Wallpaper).

@@ -3726,6 +3726,49 @@ async function loadPhoto() {
   syncPanel();
 }
 
+// ---------- updates ----------
+// Chrome downloads updates by itself, but waits to install one while a new tab is open.
+// Once one is waiting (see background.js), Update now installs it straight away.
+const VERSION = hasChrome ? chrome.runtime.getManifest().version : '';
+let updateReady = ''; // the version that's waiting
+function drawUpdate() {
+  $('#updateBtn').hidden = !updateReady;
+  $('#updateCheck').textContent = updateReady ? 'Update now' : 'Check for updates';
+  $('#sumUpdates').textContent = updateReady ? `${updateReady} is ready` : VERSION;
+}
+function setUpdateReady(v) {
+  updateReady = v && v.localeCompare(VERSION, 'en', { numeric: true }) > 0 ? v : '';
+  if (updateReady) $('#updateNote').textContent = 'It takes a moment, and your settings stay as they are.';
+  drawUpdate();
+}
+async function updateNow() {
+  document.activeElement?.blur(); // saves a field still being typed in
+  if (saveTimer) await flushSave();
+  const tabs = await chrome.tabs.query({ url: 'chrome://newtab/' });
+  await chrome.storage.local.set({ updateTabs: tabs.map((t) => t.id) });
+  chrome.runtime.reload();
+}
+async function checkForUpdate() {
+  const note = $('#updateNote'), btn = $('#updateCheck');
+  btn.disabled = true;
+  note.textContent = 'Checking…';
+  let status = '';
+  try { ({ status } = await chrome.runtime.requestUpdateCheck()); } catch {}
+  btn.disabled = false;
+  if (updateReady) return; // it finished downloading meanwhile
+  note.textContent = status === 'no_update' ? 'You have the latest version.'
+    : status === 'update_available' ? 'Found one. Update now shows here once Chrome has downloaded it.'
+    : status === 'throttled' ? 'Chrome limits how often it checks. Try again later.'
+    : "Couldn't check. Try again later.";
+}
+$('#updateBtn').addEventListener('click', updateNow);
+$('#updateCheck').addEventListener('click', () => (updateReady ? updateNow() : checkForUpdate()));
+drawUpdate();
+if (hasChrome) {
+  cacheGet('updateReady').then(setUpdateReady);
+  chrome.storage.local.onChanged.addListener((c) => { if (c.updateReady) setUpdateReady(c.updateReady.newValue); });
+} else $('#updateCheck').disabled = true;
+
 // ---------- settings backup ----------
 // Export saves the settings as a file; Import reads one back. Sign-ins, calendar links
 // and the photo stay on this computer and aren't in the file.
