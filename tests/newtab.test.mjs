@@ -13,7 +13,8 @@ try {
   const errs = () => c.events.filter((e) => e.method === 'Runtime.exceptionThrown' || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error'));
   check('no page errors on load', errs().length === 0, errs().map((e) => JSON.stringify(e.params).slice(0, 200)).join(' | '));
   check('news card shows', await evalIn(sid, `!document.querySelector('#newsTip').hidden && !!document.querySelector('#newsTitle').textContent`));
-  check('news is for this version', (await evalIn(sid, `NEWS_ID`)) === (await evalIn(sid, `chrome.runtime.getManifest().version`)));
+  // A small update can ship without news: NEWS_ID then stays at the last version that had some.
+  check('news is not for a later version', (await evalIn(sid, `NEWS_ID.localeCompare(chrome.runtime.getManifest().version, 'en', { numeric: true })`)) <= 0);
   await evalIn(sid, `document.querySelector('#newsTipLook').click()`);
   await sleep(500);
   check('news button closes and is remembered', await evalIn(sid, `document.querySelector('#newsTip').hidden && localStorage.getItem('glassTabNews') === NEWS_ID`));
@@ -533,6 +534,25 @@ try {
     return out.join(', ');
   })()`);
   check('search box matches the clock', match === '', match);
+
+  // Blur and Tint each change every glass surface: the clock, the search box, widgets, panels, buttons.
+  const stuck = await evalIn(sid, `(() => {
+    const was = { ...S }, out = [];
+    const look = (sel) => { const c = getComputedStyle(document.querySelector(sel)); return [c.backgroundColor, c.backgroundImage, c.backdropFilter, c.filter].join(); };
+    const differs = (name, sel) => {
+      for (const [k, lo, hi] of [['blur', 2, 30], ['tint', 4, 24]]) {
+        Object.assign(S, { blur: 18, tint: 10, [k]: lo }); applyLook(); const a = look(sel);
+        S[k] = hi; applyLook(); if (look(sel) === a) out.push(name + ' ' + k);
+      }
+    };
+    Object.assign(S, { solidGlass: false, tiles: true });
+    for (const style of ['clear', 'frost']) for (const clockFont of Object.keys(FONTS)) { Object.assign(S, { clockStyle: style, clockFont }); differs('clock ' + style + ' ' + clockFont, '#clock'); }
+    for (const liquid of [true, false]) for (const searchStyle of ['standard', 'clear', 'frost', 'match']) { Object.assign(S, { liquid, searchStyle }); differs('search ' + searchStyle, '#search'); }
+    for (const sel of ['#widgets .widget', '#panel', '#editor', '#gear']) differs(sel, sel);
+    Object.assign(S, was); applyLook();
+    return out.join(', ');
+  })()`);
+  check('Blur and Tint change all the glass', stuck === '', stuck);
 
   // Esc closes the popover first, then editing; everything goes back into Customize.
   await key('Escape');

@@ -1368,7 +1368,7 @@ function varsFor(m) {
   return {
     '--base': p.base, '--c1': p.c[0], '--c2': p.c[1], '--c3': p.c[2], '--bar': topBarColor(m, p),
     '--wave': skyShader(p) ? skyURL(p) : layered(p) ? waveURL(p) : p.scene === 'lamp' ? lampURL(p) : 'none', '--blob-display': layered(p) || p.photo || p.scene === 'lamp' ? 'none' : 'block', '--photo-display': p.photo ? 'block' : 'none',
-    '--blur': `${S.blur}px`, '--tint': String(S.tint / 100),
+    '--blur': `${S.blur}px`, '--blur-by': String(S.blur / 18), '--tint': String(S.tint / 100),
     '--clock-font': f.stack, '--clock-weight': String(weight), '--clock-size': `${S.clockSize}px`, '--greeting-size': `${S.greetingSize}px`,
     '--clock-rgb': clockRgb(m), ...searchVars(m),
     '--greeting-font': gf.stack, '--greeting-weight': String(Math.max(400, gf.weight)), '--greeting-color': greetingColor(m),

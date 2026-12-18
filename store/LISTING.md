@@ -24,7 +24,10 @@ Dashboard: <https://chrome.google.com/webstore/devconsole>, then click **Glass T
 
 If the dashboard says it can't submit, click **Why can't I submit?** at the top. It lists the boxes that are empty.
 
-**Current version:** 1.1.10, zip `store/glass-tab-1.1.10.zip`.
+**Current version:** 1.1.11, zip `store/glass-tab-1.1.11.zip`.
+**New in 1.1.11:** the Blur (was Clarity) and Tint sliders change all the glass: the clock, every search
+box style and the Customize and Edit panels too. The glass clock is easier to read in fonts without an
+outline, like Classic. No What's new card, and the Description stays the same.
 **New in 1.1.10:** click to edit. Edit in the corner, or pressing and holding the clock, greeting,
 search box or a widget, starts editing; clicking something then opens its settings beside it. The
 search box can match the clock's glass style and color, or have its own (Customize › Look › Search
