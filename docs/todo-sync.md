@@ -1,7 +1,7 @@
 # To-do sync: Todoist, Microsoft To Do and Google Tasks
 
 The to-do widget can show a list from Todoist, Microsoft To Do or Google Tasks
-instead of the list kept in Chrome. Users pick the source in **Customize › To-do list**.
+instead of the list kept in Chrome. Users pick the source in **Customize › Widgets › To-do list**.
 Adding, ticking, editing and deleting tasks in the widget updates that app.
 
 - The code is the "to-do sync" section of `extension/newtab.js` (`SYNC`, `connectSync`, `syncRefresh`).

@@ -113,7 +113,7 @@ chrome.notifications.onButtonClicked.addListener(async (id) => {
 });
 
 // What the glass bar suggests: open tabs first, then top sites, then bookmarks and
-// history if the user allowed them (Customize › Chrome and Google). Each page once.
+// history if the user allowed them (Customize › More › Search bar). Each page once.
 async function barMatches(q, exceptTab) {
   const has = (t) => (t.title || '').toLowerCase().includes(q) || (t.url || '').toLowerCase().includes(q);
   const tabs = (await chrome.tabs.query({})).filter((t) => t.id !== exceptTab && has(t)).slice(0, 5)

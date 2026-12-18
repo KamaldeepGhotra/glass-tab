@@ -4,7 +4,7 @@
   --c1: #1d6f8a;
   --c2: #4a2b7c;
   --c3: #1e7f62;
-  --bar: #282828; /* set per mode from the Top bar setting (TOP_BAR in newtab.js) */
+  --bar: #282828; /* set per mode from the Glow at the top setting (topBarColor in newtab.js) */
   --blur: 18px;
   --tint: 0.1;
   --clock-font: system-ui;
@@ -192,7 +192,7 @@ main { zoom: var(--ui-scale, 1); height: 100%; display: flex; flex-direction: co
 .wctl .sizes button.on { opacity: 1; box-shadow: inset 0 0 0 1.5px var(--on-fg); }
 .wrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
 .wrow .toggle { margin: 0; }
-#widgetRows { margin-bottom: 10px; }
+#widgetRows { margin: 4px 0 10px; }
 
 /* Small widgets keep only what fits */
 .size-S .todo-w .linkish, .size-S .whead .muted { display: none; }
@@ -334,9 +334,9 @@ main { zoom: var(--ui-scale, 1); height: 100%; display: flex; flex-direction: co
 #gear:hover, #gear[aria-expanded="true"] { opacity: 1; }
 #panel {
   /* Runs from just under Chrome's top bar down to the button; groups scroll inside. */
-  position: fixed; right: 20px; top: 16px; bottom: 76px; width: 340px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  position: fixed; right: 20px; top: 16px; bottom: 76px; width: 340px; display: flex; flex-direction: column;
   /* Concentric corners: the fields inside have 10px corners and sit 18px in, so 28px. */
-  border-radius: 28px; padding: 18px 20px;
+  border-radius: 28px; padding: 18px 0 0;
   background: var(--panel-bg);
   backdrop-filter: blur(30px) saturate(160%);
   border: 1px solid var(--edge);
@@ -344,7 +344,24 @@ main { zoom: var(--ui-scale, 1); height: 100%; display: flex; flex-direction: co
   font-size: 13px;
 }
 .solid #panel { background: var(--panel-solid); backdrop-filter: none; }
-#panel h2 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+#panel[hidden] { display: none; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 20px; }
+#panelTabs { display: flex; gap: 2px; margin: 12px 20px 8px; padding: 3px; border-radius: 999px; background: rgba(var(--ink), .07); }
+#panelTabs[hidden] { display: none; }
+#panelTabs button { flex: 1; padding: 5px 0; border: 0; border-radius: 999px; background: none; color: var(--fg); font: inherit; font-weight: 500; cursor: pointer; }
+#panelTabs button:hover { background: rgba(var(--ink), .07); }
+#panelTabs button[aria-current] { background: var(--on-bg); color: var(--on-fg); }
+/* The tabs stay in view; only what's under them scrolls. */
+.panel-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 0 20px 18px; border-radius: 0 0 28px 28px; }
+.tab > .group:first-child { border-top: 0; }
+.more { margin-top: 8px; }
+.more > summary { cursor: pointer; font-size: 12px; opacity: .75; padding: 4px 0; }
+.more > summary:hover { opacity: 1; }
+.more[open] > summary { margin-bottom: 6px; }
+/* A widget's setup, under its row in the Widgets tab. */
+.group.setup { border-top: 0; margin: 0 0 4px 21px; }
+.group.setup > summary { font-size: 12px; font-weight: 400; padding: 2px 2px 6px; }
+#panel h2 { margin: 0; font-size: 16px; font-weight: 600; }
 #panel h3 { margin: 0 0 8px; font-size: 12px; font-weight: 500; opacity: .7; }
 #panel h3.sub { margin-top: 6px; }
 #panel section { padding: 12px 0; border-top: 1px solid rgba(var(--ink), .08); }
@@ -355,6 +372,7 @@ main { zoom: var(--ui-scale, 1); height: 100%; display: flex; flex-direction: co
 .group > summary::after { content: ''; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); opacity: .5; transition: transform .2s; margin-right: 4px; }
 .group[open] > summary::after { transform: rotate(45deg); }
 .group > summary .sum { margin-left: auto; font-size: 12px; font-weight: 400; opacity: .55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.group > summary span:first-child { white-space: nowrap; }
 .group[open] > summary .sum { visibility: hidden; }
 .group[open] { padding-bottom: 10px; }
 .panel-end { font-size: 12px; }
@@ -481,7 +499,7 @@ textarea.fb::placeholder { color: rgba(var(--ink), .5); }
 .rate-btns .linkish { margin: 0; }
 
 /* Customize search */
-#panelFilter { width: 100%; margin: 0 0 10px; background: rgba(var(--ink), .07); border: 1px solid rgba(var(--ink), .14); border-radius: 10px; color: var(--fg); padding: 7px 10px; font: inherit; outline: 0; }
+#panelFilter { width: 180px; margin: 0; background: rgba(var(--ink), .07); border: 1px solid rgba(var(--ink), .14); border-radius: 10px; color: var(--fg); padding: 7px 10px; font: inherit; outline: 0; }
 #panelFilter:focus { border-color: rgba(var(--ink), .4); }
 #panelFilter::placeholder { color: rgba(var(--ink), .6); }
 #panel .hit { background: rgba(255, 214, 10, .28); border-radius: 6px; box-shadow: 0 0 0 3px rgba(255, 214, 10, .28); }

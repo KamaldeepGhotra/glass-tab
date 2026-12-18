@@ -891,7 +891,9 @@ const QUOTES = [
 
 const DEFAULTS = {
   appearance: 'auto', // 'auto' follows the system / Chrome setting
-  wallpaper: 'lights', wallpaperLight: 'silk', animated: true, fps: 60, speed: 1, topBar: 'chrome',
+  wallpaper: 'lights', wallpaperLight: 'silk', animated: true, fps: 60, speed: 1,
+  topBar: 'chrome', // 'chrome' | 'theme' | 'match' | 'own' | 'off' (see topBarColor)
+  topColor: { dark: '#282828', light: '#eef2f9' }, // the 'own' color, per mode; starts as Chrome's
   blur: 18, tint: 10, liquid: true, solidGlass: false, tiles: true,
   clockStyle: 'clear', clockFont: 'tall', clockSize: 140, clockColor: 'white', clockColorLight: 'ink', hour24: false,
   name: '', greeting: true, greetingSize: 22,
@@ -911,7 +913,7 @@ const DEFAULTS = {
   defaults107: true, pinnedWidget: true,
 };
 const COUNTDOWN_MAX = 5;
-const CLOCKS_MAX = 6, WP_AUTO = ['off', 'daily'];
+const CLOCKS_MAX = 6, WP_AUTO = ['off', 'daily'], TOP_BARS = ['chrome', 'theme', 'match', 'own', 'off'];
 const validZone = (tz) => { try { return typeof tz === 'string' && !!new Intl.DateTimeFormat('en', { timeZone: tz }); } catch { return false; } };
 // Where "Share an idea" and the page after uninstalling go. Keep in step with background.js.
 const FEEDBACK_URL = 'https://github.com/KamaldeepGhotra/glass-tab/issues/new';
@@ -921,6 +923,7 @@ const WEB3FORMS_KEY = '32e22d89-ef1b-4072-93f0-3b415ef0ee3d';
 const STORE_REVIEWS ='https://chromewebstore.google.com/detail/fhjfmkjhchflbbgklhabbgomnkadcmlp/reviews';
 
 const $ = (s) => document.querySelector(s);
+const SHORTCUT = /Mac/i.test(navigator.platform) ? '⌘⇧K' : 'Ctrl+Shift+K';
 const hasChrome = typeof chrome !== 'undefined' && !!chrome.storage;
 let S;
 let editing = false;
@@ -965,6 +968,9 @@ function migrate(raw) {
     .filter((c) => validZone(c?.tz)).slice(0, CLOCKS_MAX)
     .map((c) => ({ name: String(c.name || '').slice(0, 40), tz: c.tz }));
   if (!WP_AUTO.includes(merged.wpAuto)) merged.wpAuto = 'off';
+  if (!TOP_BARS.includes(merged.topBar)) merged.topBar = 'chrome';
+  const top = (m) => (HEX.test(merged.topColor?.[m]) ? merged.topColor[m] : DEFAULTS.topColor[m]);
+  merged.topColor = { dark: top('dark'), light: top('light') };
   const hexes = (a) => (Array.isArray(a) ? a.filter((x) => HEX.test(x)).slice(0, MAX_CLOCK_CUSTOM) : []);
   merged.clockCustom = { dark: hexes(merged.clockCustom?.dark), light: hexes(merged.clockCustom?.light) };
   merged.speed = Math.min(3, Math.max(0.25, Number(merged.speed) || 1));
@@ -1263,6 +1269,82 @@ function lookMode(m) {
 // own charcoal or pale gray (switching with the system); with one of the Glass Tab
 // themes it's their navy or white.
 const TOP_BAR = { chrome: { dark: '#282828', light: '#eef2f9' }, theme: { dark: '#161a26', light: '#ffffff' } };
+// Or the user's own color, the wallpaper's, or no fade at all.
+function topBarColor(m, p) {
+  if (S.topBar === 'off') return 'transparent';
+  if (S.topBar === 'own') return S.topColor[m];
+  if (S.topBar === 'match') return wallpaperTop(p);
+  return (TOP_BAR[S.topBar] || TOP_BAR.chrome)[m];
+}
+// The main color along the top of a wallpaper. Reading it from the picture takes a
+// moment, so each is kept in localStorage; until a new one is read, its base color stands in.
+const TOPS_MAX = 12;
+let tops = {}, topBusy = false;
+try { tops = JSON.parse(localStorage.getItem('glassTabTops')) || {}; } catch {}
+function wallpaperTop(p) {
+  const key = JSON.stringify([p.tones, p.scene, p.base, p.c, p.wx, p.night, p.light, p.photo && photoData.length]);
+  if (tops[key]) return tops[key];
+  // One at a time (dragging a color picker asks for many): applyLook asks again for the
+  // one it needs by then.
+  if (!topBusy) {
+    topBusy = true;
+    readTop(p).catch(() => p.base).then((hex) => {
+      topBusy = false;
+      tops = Object.fromEntries([...Object.entries(tops), [key, hex]].slice(-TOPS_MAX));
+      try { localStorage.setItem('glassTabTops', JSON.stringify(tops)); } catch {}
+      applyLook();
+    });
+  }
+  return p.base;
+}
+// Draws the wallpaper small, as it sits on a 16:10 page, and reads the top 8%.
+async function readTop(p) {
+  const W = 160, H = 100;
+  const ctx = Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = p.base;
+  ctx.fillRect(0, 0, W, H);
+  const svg = layered(p) && !skyShader(p);
+  const url = p.photo ? photoData : skyShader(p) ? skyURL(p) : svg ? waveURL(p) : p.scene === 'lamp' ? lampURL(p) : '';
+  if (url) {
+    const img = new Image();
+    img.src = url.replace(/^url\("|"\)$/g, '');
+    await img.decode();
+    // SVG wallpapers fill #bg, which reaches 10vmax past the page on every side.
+    const edge = svg ? W / 10 : 0, w = W + 2 * edge, hgt = H + 2 * edge;
+    const k = Math.max(w / img.naturalWidth, hgt / img.naturalHeight), iw = img.naturalWidth * k, ih = img.naturalHeight * k;
+    ctx.drawImage(img, (W - iw) / 2, (H - ih) / 2, iw, ih);
+  } else {
+    // Glow wallpapers: the two blobs that reach the top (.b1 and .b3 in newtab.css).
+    ctx.globalAlpha = 0.85;
+    for (const [x, y, r, color] of [[18.4, 14.8, 44, p.c[0]], [73.6, 16, 32, p.c[2]]]) {
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill();
+    }
+  }
+  const data = ctx.getImageData(0, 0, W, H * 0.08).data, px = [];
+  for (let i = 0; i < data.length; i += 4) px.push([...data.slice(i, i + 3)]);
+  return mainColor(px);
+}
+// The average, unless different colors (pink next to green) would cancel out to gray: then
+// the average of the strongest hue alone.
+function mainColor(px) {
+  const avg = (list) => [0, 1, 2].map((i) => list.reduce((s, c) => s + c[i], 0) / list.length);
+  const chroma = (c) => Math.max(...c) - Math.min(...c);
+  let out = avg(px);
+  if (chroma(out) < px.reduce((s, c) => s + chroma(c), 0) / px.length / 2) {
+    const hues = Array.from({ length: 6 }, () => ({ list: [], sum: 0 }));
+    for (const c of px) {
+      const [r, g, b] = c, d = chroma(c);
+      if (!d) continue;
+      const top = Math.max(r, g, b);
+      const hue = top === r ? (g - b) / d + 6 : top === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      const at = hues[Math.round(hue) % 6];
+      at.list.push(c); at.sum += d;
+    }
+    out = avg(hues.sort((a, b) => b.sum - a.sum)[0].list);
+  }
+  return `#${out.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+}
 function varsFor(m) {
   const set = modeSet(m), p = presetFor(m);
   const f = FONTS[S.clockFont] || FONTS.tall;
@@ -1271,7 +1353,7 @@ function varsFor(m) {
   // Thin weights are hard to read at greeting sizes.
   const gf = GREETING_FONTS[S.greetingFont] || GREETING_FONTS.page;
   return {
-    '--base': p.base, '--c1': p.c[0], '--c2': p.c[1], '--c3': p.c[2], '--bar': (TOP_BAR[S.topBar] || TOP_BAR.chrome)[m],
+    '--base': p.base, '--c1': p.c[0], '--c2': p.c[1], '--c3': p.c[2], '--bar': topBarColor(m, p),
     '--wave': skyShader(p) ? skyURL(p) : layered(p) ? waveURL(p) : p.scene === 'lamp' ? lampURL(p) : 'none', '--blob-display': layered(p) || p.photo || p.scene === 'lamp' ? 'none' : 'block', '--photo-display': p.photo ? 'block' : 'none',
     '--blur': `${S.blur}px`, '--tint': String(S.tint / 100),
     '--clock-font': f.stack, '--clock-weight': String(weight), '--clock-size': `${S.clockSize}px`, '--greeting-size': `${S.greetingSize}px`,
@@ -2058,7 +2140,7 @@ function todoWidget(size) {
     // With a service connected, the title is the list's name, like it is there.
     title.textContent = usingSync() ? todoSync.listName : 'Today';
     status.textContent = !todoSync ? '' : syncProblem === 'signin'
-      ? `${provider().name} needs you to sign in again, so this is the list on this computer. Open Customize › To-do list.`
+      ? `${provider().name} needs you to sign in again, so this is the list on this computer. Open Customize › Widgets › To-do list.`
       : syncProblem === 'offline' ? `Can't reach ${provider().name} right now. Changes will show once it's back.` : '';
     left.textContent = items.length ? (open.length ? `${open.length} left` : 'All done') : '';
     clear.textContent = `Clear ${done.length} done`;
@@ -2769,7 +2851,7 @@ function calendarWidget(size) {
     // Say when some of it is missing or not up to date, under the title.
     const note = stale ? `Offline · as of ${new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
       : failed ? `${failed} ${failed === 1 ? "calendar couldn't" : "calendars couldn't"} load` : '';
-    if (note) head.after(h('div', { class: 'muted cal-note', title: failed && !stale ? 'Check the links in Customize › Calendar' : '' }, note));
+    if (note) head.after(h('div', { class: 'muted cal-note', title: failed && !stale ? 'Check the links in Customize › Widgets › Calendar' : '' }, note));
     if (!events.length) { body.textContent = 'Nothing coming up this week.'; return; }
     if (size === 'S') { body.replaceChildren(h('a', { class: 'cal-ev cal-one', href: eventLink(events[0]), title: events[0].title }, h('div', { class: 'muted' }, `Next · ${dayName(events[0].start)}`), h('div', { class: 'cal-next' }, events[0].title), h('div', { class: 'muted' }, time(events[0])))); return; }
     // Medium: the next three events; Large: the coming week. Both grouped by day.
@@ -3101,9 +3183,17 @@ function setPanel(open) {
   $('#panel').hidden = !open;
   $('#gear').setAttribute('aria-expanded', String(open));
 }
+// The panel's three tabs: Look, Widgets and More.
+function setTab(tab) {
+  document.querySelectorAll('#panel .tab').forEach((t) => { t.hidden = t.dataset.tab !== tab; });
+  document.querySelectorAll('#panelTabs button').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+  $('#panel .panel-body').scrollTop = 0;
+}
 function openPanelAt(group, field) {
   setPanel(true);
-  $(`#panel .group[data-group="${group}"]`).open = true;
+  const g = $(`#panel .group[data-group="${group}"]`);
+  setTab(g.closest('.tab').dataset.tab);
+  g.open = true;
   $(field).scrollIntoView({ block: 'center' });
   $(field).focus();
 }
@@ -3161,8 +3251,14 @@ function setQuoteMode(mode) {
 }
 
 // Customize > Widgets: each widget on its own row, with an on/off switch and its sizes.
+// To-do, Calendar and Weather have their setup under the row; it stays put while the rows
+// are redrawn, so a field being typed in keeps its focus.
+function buildWidgetRows() {
+  $('#widgetRows').replaceChildren(...Object.keys(WIDGETS).map((key) => h('div', { class: 'wslot', 'data-k': key },
+    h('div', { class: 'wrow' }), $(`#panel .setup[data-group="${key}"]`))));
+}
 function drawWidgetRows() {
-  $('#widgetRows').replaceChildren(...Object.entries(WIDGETS).map(([key, w]) => {
+  for (const [key, w] of Object.entries(WIDGETS)) {
     const placed = S.layout.find((x) => x.k === key);
     const toggle = () => {
       if (key === 'quote') { setQuoteMode(placed ? 'caption' : 'widget'); return; }
@@ -3170,15 +3266,18 @@ function drawWidgetRows() {
       update();
       renderWidgets();
     };
-    return h('div', { class: `wrow${placed ? ' on' : ''}` },
+    const row = h('div', { class: `wrow${placed ? ' on' : ''}` },
       h('label', { class: 'toggle' }, h('input', { type: 'checkbox', ...(placed ? { checked: '' } : {}), onchange: toggle }), ` ${w.name}`),
       placed && w.sizes.length > 1 ? sizePicker(key, placed.size) : null);
-  }));
+    $(`#widgetRows [data-k="${key}"] > .wrow`).replaceWith(row);
+  }
 }
 
 function buildPanel() {
   // Groups open and close on their own; the panel scrolls when several are open. Which
   // ones are open is remembered for next time.
+  buildWidgetRows();
+  document.querySelectorAll('#panelTabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
   const groups = document.querySelectorAll('#panel .group');
   let open = ['wallpaper'];
   try { open = JSON.parse(localStorage.getItem('glassTabGroups')) || open; } catch {}
@@ -3211,7 +3310,12 @@ function buildPanel() {
   $('#quoteModes').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => setQuoteMode(b.dataset.mode)));
 
   const bind = (id, key, prop, cast = (v) => v) => $(id).addEventListener('input', (e) => { S[key] = cast(e.target[prop]); update(); });
-  $('#topBar').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { S.topBar = b.dataset.bar; update(); }));
+  $('#topBar').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    S.topBar = b.dataset.bar;
+    update();
+    if (S.topBar === 'own') $('#topColor').click(); // opens Chrome's color picker
+  }));
+  $('#topColor').addEventListener('input', (e) => { S.topColor = { ...S.topColor, [mode()]: e.target.value }; update(); });
   $('#wpAuto').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
     S.wpAuto = b.dataset.auto;
     update();
@@ -3302,44 +3406,60 @@ function buildPanel() {
   document.addEventListener('click', (e) => { if (!panel.hidden && !panel.contains(e.target) && !gear.contains(e.target) && !e.target.closest('#tour, #toast, #newsTip, #ideas')) setPanel(false); });
 }
 
-// Customize search: typing keeps only the sections that match, opens them, and lights up
-// the matching rows. Clearing it puts the sections back the way they were.
+// Customize search: typing looks through all three tabs, keeps only the sections that match,
+// opens them, and lights up the matching rows. Clearing it puts the sections back the way they were.
 const FILTER_ROWS = 'h3, label, .chips button, .swatches button, .wrow, .note, .linkish, .chip, .help summary';
+const groupName = (g) => (g.dataset.group === 'widgets' ? 'Widgets' : g.querySelector('summary span').dataset.name || g.querySelector('summary span').textContent);
 let filterOpen = null; // which sections were open before searching
 function filterPanel(text) {
   const q = text.trim().toLowerCase();
   const groups = [...document.querySelectorAll('#panel .group')];
   document.querySelectorAll('#panel .hit').forEach((e) => e.classList.remove('hit'));
   if (!q) {
-    if (filterOpen) groups.forEach((g) => { g.hidden = false; g.open = filterOpen.includes(g.dataset.group); });
+    if (filterOpen) {
+      groups.forEach((g) => { g.hidden = false; g.open = filterOpen.includes(g.dataset.group); });
+      document.querySelectorAll('#panel .wslot').forEach((s) => { s.hidden = false; });
+      document.querySelectorAll('#panel .more').forEach((d) => { d.open = false; });
+      $('#panelTabs').hidden = false;
+      setTab($('#panelTabs [aria-current]').dataset.tab);
+    }
     filterOpen = null;
     $('#filterNone').hidden = true;
     return;
   }
   if (!filterOpen) filterOpen = groups.filter((g) => g.open).map((g) => g.dataset.group);
   const has = (x) => !!x && x.toLowerCase().includes(q);
+  $('#panelTabs').hidden = true;
+  document.querySelectorAll('#panel .tab').forEach((t) => { t.hidden = false; });
   let any = false;
   for (const g of groups) {
     const rows = [...g.querySelectorAll(FILTER_ROWS)].filter((r) => has(r.textContent) || has(r.title) || has(r.getAttribute('aria-label')));
     // Light up the smallest matching row, not the box around it too.
     rows.filter((r) => !rows.some((o) => o !== r && r.contains(o))).forEach((r) => r.classList.add('hit'));
-    const match = has(g.querySelector('summary span').textContent) || has(g.dataset.words) || rows.length > 0;
+    const match = has(groupName(g)) || has(g.dataset.words) || rows.length > 0;
     g.hidden = !match;
     g.open = match;
     any ||= match;
   }
+  // A widget's setup is inside the Widgets section, so a match there shows that too.
+  if ($('#panel .setup:not([hidden])')) $('#panel .group.flat').hidden = false;
+  document.querySelectorAll('#panel .more').forEach((d) => { d.open = !!d.querySelector('.hit'); });
+  // Of the widgets, only the rows that match, or whose setup does.
+  const slots = [...document.querySelectorAll('#panel .wslot')];
+  const hits = slots.filter((s) => s.querySelector('.hit, .setup:not([hidden])'));
+  slots.forEach((s) => { s.hidden = hits.length > 0 && !hits.includes(s); });
   $('#filterNone').hidden = any;
 }
 
 // Reset to default, one Customize section at a time. Undo puts it back.
 const RESETS = {
-  wallpaper: ['appearance', 'wallpaper', 'wallpaperLight', 'animated', 'fps', 'speed', 'wpColors', 'wpAuto'],
+  wallpaper: ['appearance', 'wallpaper', 'wallpaperLight', 'animated', 'fps', 'speed', 'wpColors', 'wpAuto', 'topBar', 'topColor'],
   glass: ['blur', 'tint', 'liquid', 'solidGlass', 'tiles'],
   clock: ['clockStyle', 'clockFont', 'clockSize', 'clockColor', 'clockColorLight', 'clockCustom', 'hour24'],
   greeting: ['greeting', 'name', 'greetingSize', 'greetingStyle', 'greetingText', 'greetingFont', 'greetingColor', 'greetingColorLight', 'quote'],
   widgets: ['layout'],
   weather: ['city', 'units', 'useLocation', 'coords', 'coordsName'],
-  chrome: ['topBar'],
+  chrome: [], // Glass Google, see resetGroup
 };
 function resetGroup(g) {
   const before = JSON.parse(JSON.stringify(Object.fromEntries([...RESETS[g], 'layout', 'quote'].map((k) => [k, S[k]]))));
@@ -3353,7 +3473,7 @@ function resetGroup(g) {
   colorEditorFor = '';
   update();
   renderWidgets();
-  const name = $(`#panel .group[data-group="${g}"] summary span`).textContent;
+  const name = groupName($(`#panel .group[data-group="${g}"]`));
   toast(`${name} reset`, () => {
     if (hadGoogle) setGlassGoogle(true); // first, so Chrome's prompt comes straight from the click
     Object.assign(S, before); colorEditorFor = ''; update(); renderWidgets();
@@ -3709,12 +3829,12 @@ function drawSummaries() {
   set('#sumGlass', `${S.solidGlass ? 'Less transparent' : S.liquid ? 'Liquid' : 'Frosted'}${S.tiles ? '' : ' · no widget tiles'}`);
   set('#sumClock', `${(FONTS[S.clockFont] || FONTS.tall).name} · ${{ solid: 'solid', clear: 'clear glass', frost: 'frosted' }[S.clockStyle]}`);
   set('#sumGreeting', `${S.greeting ? `"${greetingLine()}"` : 'Greeting off'} · quote ${{ off: 'off', caption: 'under clock', widget: 'widget' }[S.quote]}`);
-  set('#sumWidgets', `${S.layout.length} on`);
   set('#sumTodo', todoSync ? `${SYNC[todoSync.provider].name}${syncProblem === 'signin' ? ' · sign in again' : ''}` : 'On this computer');
   const signedIn = calAccounts().map((k) => CAL_ACCOUNTS[k].name);
   set('#sumCalendar', [...signedIn, ...(calCount ? [`${calCount} linked`] : [])].join(' · ') || 'Not linked');
   set('#sumWeather', S.useLocation ? S.coordsName || 'Your location' : S.city || 'No city yet');
-  set('#sumChrome', `Glass Google ${googleOn ? 'on' : 'off'}`);
+  set('#sumChrome', `Glass results ${googleOn ? 'on' : 'off'}`);
+  set('#sumBar', SHORTCUT);
   set('#sumBackup', 'Export or import');
   set('#sumFeedback', 'Ideas and bugs');
 }
@@ -3732,7 +3852,7 @@ function syncPanel() {
   mark('#wpAuto', (b) => b.dataset.auto === S.wpAuto);
   $('#wpAutoNote').textContent = S.wpAuto === 'daily' ? 'A different wallpaper each day. Picking one turns this off.'
     : wallpaperKey(mode()) !== 'sky' ? ''
-    : !(S.city || S.useLocation) ? 'The Weather wallpaper shows the weather in your Weather city. Set a city there first; until then it shows a sunny sky.'
+    : !(S.city || S.useLocation) ? 'The Weather wallpaper shows the weather in your Weather city. Set one under Widgets › Weather.'
     : `The Weather wallpaper shows the weather in ${S.useLocation ? S.coordsName || 'your location' : S.city}${wx ? `: ${wxLabel(wx.code).toLowerCase()}${wx.day === 0 ? ' tonight' : ' now'}` : ''}. It changes when the weather does.`;
   mark('#clockColors', (b) => b.dataset.key === S[set.colorKey]);
   mark('#clockMatch', (b) => b.dataset.key === S[set.colorKey]);
@@ -3749,6 +3869,10 @@ function syncPanel() {
   mark('#styles', (b) => b.dataset.style === S.clockStyle);
   mark('#quoteModes', (b) => b.dataset.mode === S.quote);
   mark('#topBar', (b) => b.dataset.bar === S.topBar);
+  $('#topBarNote').textContent = S.topBar === 'chrome' ? '' : S.topBar === 'theme' ? 'For the separate Glass Tab toolbar theme.' : "You may see a line where the page meets Chrome's top bar.";
+  $('#topOwn').hidden = S.topBar !== 'own';
+  $('#topColor').value = S.topColor[set.mode];
+  $('#topColorLabel').textContent = set.mode === 'light' ? 'Light mode' : 'Dark mode';
   mark('#motion', (b) => Number(b.dataset.fps) === (S.animated ? S.fps : 0));
   $('#liquid').checked = S.liquid;
   $('#solid').checked = S.solidGlass;
@@ -3826,7 +3950,6 @@ loadPhoto();
 // ---------- first-run tour ----------
 // A short walk-through on the first new tab: each step lights up one part of the page
 // with a glass card beside it. Shown once; "Take the tour" in Customize replays it.
-const SHORTCUT = /Mac/i.test(navigator.platform) ? '⌘⇧K' : 'Ctrl+Shift+K';
 const placed = (k) => S.layout.some((w) => w.k === k);
 const widgetEl = (k) => `.widget[data-k="${k}"]`;
 
@@ -3912,7 +4035,7 @@ const TOUR_SETUP = {
     const status = h('div', { class: 'muted tour-status' });
     const btn = h('button', { class: 'chip primary', onclick: async () => {
       status.textContent = 'Chrome will ask you to allow it…';
-      status.textContent = (await setGlassGoogle(true, { remind: true })) ? 'Glass Google is on. Reload any open Google tabs to see it.' : 'Not turned on. You can turn it on any time in Customize › Chrome and Google.';
+      status.textContent = (await setGlassGoogle(true, { remind: true })) ? 'Glass Google is on. Reload any open Google tabs to see it.' : 'Not turned on. You can turn it on any time in Customize › More › Google.';
       if (googleOn) btn.remove();
     } }, 'Turn on glass Google');
     return [btn, status];
@@ -3934,13 +4057,13 @@ const TOUR = [
   { el: '#search', title: 'Search', text: `Search Google or type a website here. Press / to jump here. On any other site, press ${SHORTCUT} to bring up a glass search bar that also finds your tabs, does math and more.`, setup: 'bar' },
   { el: '#gear', title: 'Customize', text: 'This round button in the corner opens Customize: wallpapers (or your own photo), light or dark, motion, glass, the clock, widgets and more. The box at the top finds any setting.' },
   { when: () => !googleOn && ggState !== 'off', title: 'Make Google glass too', get text() { return GG_PITCH(); }, setup: 'google' },
-  { el: '#gear', title: 'A seamless top bar', text: "If the top of the page doesn't blend into Chrome's top bar, open Customize and change Top bar under Chrome and Google: Chrome's own if you have no theme, Glass Tab theme if you added ours." },
-  { title: "Chrome's footer", text: 'If Chrome shows a bar along the bottom of this page, you can hide it: right-click the bar and choose "Hide footer on New Tab page". The steps are also in Customize under Chrome and Google.' },
+  { el: '#gear', title: 'A seamless top bar', text: "If the top of the page doesn't blend into Chrome's top bar, open Customize and change Glow at the top under Wallpaper: Chrome's own if you have no theme, Glass Tab theme if you added ours. You can also match your wallpaper, pick a color or turn the glow off." },
+  { title: "Chrome's footer", text: 'If Chrome shows a bar along the bottom of this page, you can hide it: right-click the bar and choose "Hide footer on New Tab page". The steps are also in Customize under More.' },
   { title: "You're all set", text: 'Make it yours. You can take this tour again any time from Customize.', next: 'Done' },
 ];
 // What's new: one quiet line after an update, offered once to people who already took the
 // setup tour. Raise NEWS_ID (and change the line in newtab.html) when there's something new.
-const NEWS_ID = '1.1.8';
+const NEWS_ID = '1.1.9';
 $('#newsShortcut').textContent = SHORTCUT;
 let activeTour = TOUR;
 const tourSteps = () => activeTour.filter((s) => !s.when || s.when());

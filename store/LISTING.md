@@ -24,8 +24,10 @@ Dashboard: <https://chrome.google.com/webstore/devconsole>, then click **Glass T
 
 If the dashboard says it can't submit, click **Why can't I submit?** at the top. It lists the boxes that are empty.
 
-**Current version:** 1.1.8, zip `store/glass-tab-1.1.8.zip`. (1.1.8 replaces 1.1.7, which was
-submitted before the new Weather wallpaper sky was finished.)
+**Current version:** 1.1.9, zip `store/glass-tab-1.1.9.zip`. It includes everything in 1.1.7 and 1.1.8.
+**New in 1.1.9:** Customize has three tabs (Look, Widgets, More), less used settings fold away, notes
+are shorter, and each widget's setup sits under its own row. The glow at the top of the page can match
+the wallpaper, be your own color per mode, or be off (Customize › Look › Wallpaper).
 **Since the last listing update (1.1.6):** the search bar shows your recent tabs when it opens,
 does things to the tab you're on (close, reopen, pin, mute, copy link, new tab) and has a short
 tutorial (What's new, the setup tour, or type ?). Greeting options: the message (Good morning, Hello,
@@ -69,6 +71,7 @@ Wallpapers that move
 • Curated wallpapers for light and dark mode: a lava lamp, drifting dunes, silk ribbons, northern lights, bokeh lights, a topographic map, moons in orbit, layered waves and soft glows, and you can change their colors
 • A Weather wallpaper that shows the weather outside: sun, rain, snow or storms. Or a new wallpaper each day
 • Or use a photo of your own. It stays on your computer
+• A soft glow along the top that can match your wallpaper, be any color you like, or be off
 • Gentle motion at 15, 30, 60 or 120 fps at the speed you like, or keep it still
 • Follows your system's light or dark mode automatically
 

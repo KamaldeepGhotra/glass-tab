@@ -388,6 +388,90 @@ try {
   })()`);
   check('dropping a photo sets the wallpaper', dropped === 'true true true true', dropped);
 
+  // The glow at the top: Chrome's by default, the wallpaper's, your own color per mode, or off.
+  const glow = await evalIn(sid, `(async () => {
+    const was = { ...S };
+    const wasPhoto = [photo, photoData], out = [];
+    const bar = () => document.documentElement.style.getPropertyValue('--bar');
+    const pick = (k) => document.querySelector('#topBar [data-bar="' + k + '"]').click();
+    const wait = async (f) => { for (let i = 0; i < 80; i++) { if (f()) return true; await new Promise((r) => setTimeout(r, 50)); } return false; };
+    const near = (a, b) => hexToRgb(a).every((v, i) => Math.abs(v - hexToRgb(b)[i]) <= 4);
+    S.appearance = 'dark'; S.wpAuto = 'off'; S.wallpaper = 'tide'; update();
+    if (DEFAULTS.topBar !== 'chrome' || bar() !== '#282828') out.push('default ' + bar());
+    pick('off');
+    if (bar() !== 'transparent') out.push('off ' + bar());
+    pick('own');
+    if (document.querySelector('#topOwn').hidden) out.push('picker hidden');
+    const input = document.querySelector('#topColor'); input.value = '#336699'; input.dispatchEvent(new Event('input'));
+    if (bar() !== '#336699' || S.topColor.light !== '#eef2f9') out.push('own ' + bar() + JSON.stringify(S.topColor));
+    // A photo with a red top and a blue rest: the glow is the red, not the photo's average.
+    const cv = Object.assign(document.createElement('canvas'), { width: 160, height: 100 }), g = cv.getContext('2d');
+    g.fillStyle = '#2040c0'; g.fillRect(0, 0, 160, 100); g.fillStyle = '#c04020'; g.fillRect(0, 0, 160, 20);
+    photo = { thumb: '', base: '#404070', c: ['#c04020', '#2040c0', '#2040c0'] }; photoData = cv.toDataURL('image/png');
+    S.wallpaper = 'photo'; pick('match');
+    if (!await wait(() => near(bar(), '#c04020'))) out.push('photo ' + bar());
+    if (!document.querySelector('#topOwn').hidden) out.push('picker still shown');
+    if (JSON.parse(localStorage.getItem('glassTabLook')).vars.dark['--bar'] !== bar()) out.push('next tab would flash');
+    [photo, photoData] = wasPhoto;
+    // Every built-in wallpaper can be read, in both modes.
+    for (const m of ['dark', 'light']) for (const key of Object.keys(modeSet(m).presets)) {
+      const hex = await readTop(presetOf(m, key)).catch((e) => String(e));
+      if (!HEX.test(hex)) out.push(m + ' ' + key + ' ' + hex);
+    }
+    // It follows a change of wallpaper.
+    S.wallpaper = 'velvet'; update();
+    const velvet = await readTop(presetOf('dark', 'velvet'));
+    if (!await wait(() => bar() === velvet)) out.push('velvet ' + bar() + ' not ' + velvet);
+    // Pink next to green is pink or green, not the gray they average to.
+    const prism = hexToRgb(await readTop(presetOf('light', 'prism')));
+    if (Math.max(...prism) - Math.min(...prism) < 40) out.push('prism is gray ' + prism);
+    if (!document.querySelector('[data-group="wallpaper"] #topBar')) out.push('not under Wallpaper');
+    resetGroup('wallpaper'); closeToast();
+    if (bar() !== '#282828' || S.topColor.dark !== '#282828') out.push('reset ' + bar());
+    const bad = migrate({ topBar: 'x', topColor: { dark: 'red' } });
+    if (bad.topBar !== 'chrome' || bad.topColor.dark !== '#282828') out.push('bad values kept');
+    Object.assign(S, was); update();
+    return out.join(', ');
+  })()`);
+  check('top glow: default, off, own color, match wallpaper', glow === '', glow);
+
+  // Customize: three tabs, a widget's setup under its row, and a search across all of them.
+  const tabs = await evalIn(sid, `(async () => {
+    const out = [], q = (x) => document.querySelector(x), seen = (x) => q(x).checkVisibility();
+    const search = (t) => { const f = q('#panelFilter'); f.value = t; f.dispatchEvent(new Event('input')); };
+    setPanel(true); setTab('look');
+    if (!seen('[data-group="wallpaper"]') || seen('#widgetRows') || seen('[data-group="backup"]')) out.push('look');
+    q('[data-group="wallpaper"]').open = true;
+    if (!seen('#topBar') || seen('#motion')) out.push('motion not folded away');
+    q('#panelTabs [data-tab="widgets"]').click();
+    if (!seen('#widgetRows') || seen('[data-group="wallpaper"]')) out.push('widgets');
+    for (const k of ['todo', 'calendar', 'weather']) if (!q('#widgetRows [data-k="' + k + '"] > .setup')) out.push(k + ' setup');
+    openPanelAt('todo', '#todoSource');
+    const t = q('#todoistToken'); q('#todoSource [data-src="todoist"]').click(); t.focus(); update();
+    if (document.activeElement !== t) out.push('redraw took the focus');
+    q('#todoSource [data-src="local"]').click(); q('[data-group="todo"]').open = false;
+    search('fps');
+    if (!seen('#motion') || seen('#widgetRows') || seen('#panelTabs')) out.push('search fps');
+    search('fahrenheit');
+    if (!seen('#units') || seen('[data-k="notes"] .wrow')) out.push('search fahrenheit');
+    search('export');
+    if (!seen('#exportSettings')) out.push('search export');
+    search('zzz');
+    if (!seen('#filterNone')) out.push('search none');
+    search('');
+    if (!seen('#widgetRows') || !seen('[data-k="notes"] .wrow') || seen('[data-group="backup"]') || seen('#units')) out.push('after search');
+    openWeatherSettings();
+    if (!seen('#city') || document.activeElement !== q('#city')) out.push('weather');
+    q('[data-group="weather"]').open = false; setTab('look'); openPanelAt('calendar', '#calLinks');
+    if (!seen('#calLinks')) out.push('calendar');
+    q('[data-group="calendar"]').open = false; setTab('look');
+    resetGroup('weather');
+    if (q('#toastText').textContent !== 'Weather reset') out.push('reset name ' + q('#toastText').textContent);
+    closeToast(); setPanel(false);
+    return out.join(', ');
+  })()`);
+  check('Customize tabs, widget setup and search', tabs === '', tabs);
+
   // The date under the greeting is styled with it: font, color and size.
   const dateStyle = await evalIn(sid, `(() => {
     const was = { greetingFont: S.greetingFont, greetingColor: S.greetingColor, greetingSize: S.greetingSize, appearance: S.appearance };
