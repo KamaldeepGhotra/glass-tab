@@ -180,6 +180,30 @@ try {
     return out.join(', ');
   })()`);
   check('Weather wallpaper follows the weather', sky === '', sky);
+  // Snow must not line up in rows or columns: how strongly the picture's column and row
+  // brightness repeats (1 is a perfect grid; flakes stuck near their cells' middles gave 0.8).
+  const grid = await evalIn(sid, `(() => {
+    const W = 1600, H = 1000, cv = document.createElement('canvas'), c = document.createElement('canvas');
+    cv.width = c.width = W; cv.height = c.height = H;
+    const draw = skyGL(cv, 'sky', true), x = c.getContext('2d');
+    const peak = (a) => {
+      const h = a.map((v, i) => { const w = a.slice(Math.max(0, i - 12), i + 13); return v - w.reduce((s, y) => s + y, 0) / w.length; });
+      const all = h.reduce((s, v) => s + v * v, 0);
+      let best = 0;
+      for (let lag = 8; lag <= 60; lag++) best = Math.max(best, h.reduce((s, v, i) => s + (i < lag ? 0 : v * h[i - lag]), 0) / all);
+      return best;
+    };
+    const worst = Math.max(...[37, 400, 5000].flatMap((t) => {
+      draw({ wx: 'snow', night: true }, t);
+      x.drawImage(cv, 0, 0);
+      const px = x.getImageData(0, 0, W, H).data, cols = Array(W).fill(0), rows = Array(H).fill(0);
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const v = px[(j * W + i) * 4]; cols[i] += v; rows[j] += v; }
+      return [peak(cols), peak(rows)];
+    }));
+    cv.getContext('webgl').getExtension('WEBGL_lose_context')?.loseContext();
+    return worst;
+  })()`);
+  check('snow does not fall in a grid', grid < 0.4, grid.toFixed(2));
   await evalIn(sid, `S.wpAuto = 'daily'; update(); setPanel(true); document.querySelector('#swatches button[data-key="velvet"]').click(); setPanel(false); 1`);
   check('picking a wallpaper turns auto off', (await evalIn(sid, `S.wpAuto + ' ' + S.wallpaper`)) === 'off velvet');
 

@@ -515,17 +515,29 @@ float streaks(vec2 uv, float sc, float speed, float seed, float some) {
   float along = smoothstep(y0, y0 + 0.1, f.y) * (1.0 - smoothstep(y0 + len - 0.1, y0 + len, f.y));
   return line * along * step(1.0 - some, hash(id + seed));
 }
-// Snowflakes, at most one per cell: a soft round glow, drifting with the wind and swaying.
-// r: size; some: the share of cells with a flake; stretch: drawn out a little by the fall.
-float flakes(vec2 uv, float scale, float speed, float wind, float seed, float r, float some, float stretch) {
-  vec2 p = uv * scale + time * vec2(-wind, speed) * scale;
-  vec2 id = floor(p), f = fract(p) - 0.5;
-  float hx = hash(id + seed), hy = hash(id + seed + 3.1), hz = hash(id + seed + 6.7);
-  vec2 c = (vec2(hx, hy) - 0.5) * 0.3 + vec2(0.06 * sin(time * (0.4 + hy) + hx * 6.28), 0.0);
-  vec2 d = (f - c) * vec2(1.0, 1.0 / stretch);
-  float edge = 1.0 - smoothstep(0.3, 0.5, max(abs(f.x), abs(f.y))); // gone before the cell's edge
-  float rr = r * (0.5 + hz);
-  return edge * exp(-dot(d, d) / (rr * rr)) * (0.6 + 0.4 * hz) * step(1.0 - some, fract(hx * 7.0 + hz));
+// Snowflakes: soft dots, drawn out a little by the fall, each swaying its own way. They sit
+// anywhere in their cell, every column falls at its own pace and each layer leans at its own
+// angle, so no rows or columns show. A flake can reach past its cell, so the nearest four are drawn.
+// r: size; some: the share of cells with a flake.
+float flakes(vec2 uv, float scale, float speed, float seed, float r, float some) {
+  float a = 0.14 + 0.2 * sin(seed * 2.4), sum = 0.0;
+  vec2 p = mat2(cos(a), sin(a), -sin(a), cos(a)) * uv * scale;
+  float first = floor(p.x - 0.5);
+  for (int i = 0; i < 2; i++) {
+    float x = first + float(i), pace = hash(vec2(x, seed));
+    float y = p.y + time * speed * scale * (0.7 + 0.6 * pace) + pace * 57.0, row = floor(y - 0.5);
+    for (int j = 0; j < 2; j++) {
+      vec2 id = vec2(x, row + float(j));
+      if (hash(id + seed + 12.8) > some) continue;
+      float hx = hash(id + seed), hy = hash(id + seed + 3.1), hz = hash(id + seed + 6.7);
+      vec2 d = vec2(p.x, y) - id - vec2(hx, hy);
+      d.x -= 0.12 * sin(time * (0.4 + 0.8 * hz) + hy * 6.28);
+      d.y /= 1.45;
+      float rr = r * (0.6 + 0.7 * hz * hz); // mostly small, a few big
+      sum += exp(-dot(d, d) / (rr * rr)) * (0.35 + 0.65 * hash(id + seed + 9.4));
+    }
+  }
+  return sum;
 }
 void main() {
   vec2 uv = gl_FragCoord.xy / res.y;
@@ -620,8 +632,9 @@ void main() {
     col = mix(col, hor * mix(1.05, 1.02, light), 0.35 + 0.4 * (1.0 - smoothstep(0.0, 0.9, v)));
     // Gusts: thicker in some places than others, and that moves.
     float gust = 0.55 + 0.9 * soft(vec2(uv.x * 0.8 + time * 0.08, v * 0.8 + time * 0.12));
-    float s = flakes(uv, 60.0, 0.03, 0.01, 1.0, 0.07, 0.5, 1.2) * 0.4 + flakes(uv, 22.0, 0.045, 0.015, 5.0, 0.07, 0.25, 1.2) * 0.5
-      + flakes(uv, 3.5, 0.07, 0.02, 9.0, 0.11, 0.35, 1.05) * 0.28 + flakes(uv, 1.8, 0.09, 0.03, 13.0, 0.12, 0.3, 1.0) * 0.16;
+    float s = flakes(uv, 48.0, 0.035, 1.0, 0.11, 0.6) * 0.3 + flakes(uv, 30.0, 0.05, 2.0, 0.105, 0.55) * 0.42
+      + flakes(uv, 18.0, 0.07, 3.0, 0.1, 0.5) * 0.5 + flakes(uv, 10.0, 0.1, 4.0, 0.085, 0.4) * 0.5
+      + flakes(uv, 5.0, 0.15, 5.0, 0.08, 0.25) * 0.26;
     col = mix(col, mix(vec3(0.95), vec3(0.6, 0.62, 0.66), night), clamp(s * gust, 0.0, 1.0));
   }
   float n = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 128.0;
