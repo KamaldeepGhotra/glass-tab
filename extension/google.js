@@ -9,12 +9,16 @@
   // can differ from it), so a new page doesn't flash the other mode's wallpaper.
   let { look, ggLight } = await chrome.storage.local.get(['look', 'ggLight']);
 
-  // Matches the page to Google's own light or dark mode, using that mode's wallpaper.
+  const lightQuery = matchMedia('(prefers-color-scheme: light)');
+  // Matches the page to Google's own light or dark mode, with the new tab's wallpaper. If the
+  // new tab is in the other mode, that's its wallpaper drawn for Google's mode (see applyLook).
   function setMode(light) {
     root.classList.add('glass-google');
     root.classList.toggle('gt-light', light);
     // Older versions saved a single palette as { base, c }; accept both formats.
-    const p = look?.[light ? 'light' : 'dark'] ?? (look?.base ? look : null);
+    const tabLight = look?.appearance === 'auto' ? lightQuery.matches : look?.appearance === 'light';
+    const other = look?.appearance && tabLight !== light ? look[light ? 'darkAsLight' : 'lightAsDark'] : null;
+    const p = other ?? look?.[light ? 'light' : 'dark'] ?? (look?.base ? look : null);
     if (p?.base && Array.isArray(p.c)) {
       root.style.setProperty('--gt-base', p.base);
       root.style.setProperty('--gt-c1', p.c[0]);
@@ -33,7 +37,7 @@
     root.classList.toggle('gt-notiles', look.tiles === false);
   }
   setGlass();
-  setMode(ggLight ?? matchMedia('(prefers-color-scheme: light)').matches); // best guess until the page loads
+  setMode(ggLight ?? lightQuery.matches); // best guess until the page loads
   // A wallpaper or glass change on the new tab reaches open Google tabs right away.
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes.look) return;
@@ -41,6 +45,9 @@
     setGlass();
     setMode(root.classList.contains('gt-light'));
   });
+
+  // The new tab's wallpaper can change with the system's mode.
+  lightQuery.addEventListener('change', () => setMode(root.classList.contains('gt-light')));
 
   const lum = (color) => {
     const m = color.match(/[\d.]+/g);
@@ -218,7 +225,7 @@
     // tagged by the old one is untagged first.
     if (was && pageBg !== was) document.querySelectorAll('.gt-clear, .gt-nofade').forEach((el) => el.classList.remove('gt-clear', 'gt-nofade'));
     mark();
-    if (!pageBg) { setMode(ggLight ?? matchMedia('(prefers-color-scheme: light)').matches); return; }
+    if (!pageBg) { setMode(ggLight ?? lightQuery.matches); return; }
     const light = lum(pageBg) >= 128;
     setMode(light);
     if (light !== ggLight) { ggLight = light; chrome.storage.local.set({ ggLight }).catch(() => {}); }

@@ -1412,9 +1412,19 @@ function applyLook() {
     localStorage.setItem('glassTabLook', JSON.stringify({ auto: S.appearance === 'auto', mode: m, cls: base, light: lookMode('light') === 'light', vars: { dark: varsFor('dark'), light: varsFor('light') } }));
   } catch {}
   // Shared with the Glass Google content script, which picks the mode Google is in.
-  const pd = presetFor('dark'), pl = presetOf('light', wallpaperKey('light'), true);
+  // When that isn't the new tab's mode, it shows the new tab's wallpaper in Google's mode
+  // (darkAsLight, lightAsDark), or that mode's own pick if the wallpaper has no such version.
+  const other = (from, m) => {
+    const key = wallpaperKey(from);
+    return presetOf(m, key === 'photo' || modeSet(m).presets[key] ? key : wallpaperKey(m), true);
+  };
   const wave = (p) => (skyShader(p) ? skyURL(p) : layered(p) ? waveURL(p) : p.scene === 'lamp' ? lampURL(p) : null);
-  const look = { dark: { base: pd.base, c: pd.c, wave: wave(pd) }, light: { base: pl.base, c: pl.c, wave: wave(pl) }, blur: S.blur, tint: S.tint, solid: S.solidGlass, tiles: S.tiles };
+  const colors = (p) => ({ base: p.base, c: p.c, wave: wave(p) });
+  const look = {
+    appearance: S.appearance, dark: colors(presetFor('dark')), light: colors(presetOf('light', wallpaperKey('light'), true)),
+    darkAsLight: colors(other('dark', 'light')), lightAsDark: colors(other('light', 'dark')),
+    blur: S.blur, tint: S.tint, solid: S.solidGlass, tiles: S.tiles,
+  };
   if (hasChrome && JSON.stringify(look) !== lastLook) { lastLook = JSON.stringify(look); chrome.storage.local.set({ look }); }
 }
 lightQuery.addEventListener('change', () => { if (S.appearance === 'auto') { applyLook(); syncPanel(); } });
