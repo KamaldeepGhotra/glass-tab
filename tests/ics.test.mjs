@@ -21,4 +21,10 @@ check('only web links kept', read(event('DTSTART:20300110T120000', 'URL:javascri
 check('no title', read(event('DTSTART:20300110T120000'))[0].title, '(No title)');
 check('events outside the dates left out', read(event('DTSTART:20291231T120000') + '\r\n' + event('DTSTART:20300201T000000')).length, 0);
 
+const at = (start) => read(event(start))[0].start.toISOString();
+check('UTC time', at('DTSTART:20300110T150000Z'), '2030-01-10T15:00:00.000Z');
+check('named zone', at('DTSTART;TZID=Asia/Tokyo:20300110T090000'), '2030-01-10T00:00:00.000Z');
+check('Windows zone name', at('DTSTART;TZID=Pacific Standard Time:20300110T090000'), '2030-01-10T17:00:00.000Z');
+check('quoted zone name', at('DTSTART;TZID="India Standard Time":20300110T090000'), '2030-01-10T03:30:00.000Z');
+check('unknown zone uses this computer\'s time', at('DTSTART;TZID=Nowhere/Land:20300110T090000'), '2030-01-10T14:00:00.000Z');
 console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);
