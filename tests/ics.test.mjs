@@ -45,4 +45,9 @@ const series = event('UID:a', 'SUMMARY:Standup', 'DTSTART:20300107T090000', 'RRU
 check('moved meeting replaces its day', days(read(`${series}\r\n${event('UID:a', 'RECURRENCE-ID:20300108T090000', 'DTSTART:20300110T140000')}`)), '1/7 1/9 1/10');
 check('cancelled meeting dropped', days(read(`${series}\r\n${event('UID:a', 'RECURRENCE-ID:20300108T090000', 'DTSTART:20300108T090000', 'STATUS:CANCELLED')}`)), '1/7 1/9');
 check('another series left alone', days(read(`${series}\r\n${event('UID:b', 'RECURRENCE-ID:20300108T090000', 'DTSTART:20300108T090000', 'STATUS:CANCELLED')}`)), '1/7 1/8 1/9');
+const trip = read(event('SUMMARY:Trip', 'DTSTART;VALUE=DATE:20291230', 'DTEND;VALUE=DATE:20300103'));
+check('all-day trip already under way', days(trip), '12/30');
+check('marked all day', trip[0].allDay, true);
+check('timed event not all day', one.allDay, false);
+check('birthday every year', days(read(event('DTSTART;VALUE=DATE:19900120', 'RRULE:FREQ=YEARLY'))), '1/20');
 console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);
