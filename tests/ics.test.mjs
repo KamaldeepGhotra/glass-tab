@@ -34,4 +34,11 @@ check('weekly on two days', repeat('20300107', 'FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4'
 check('every other week', repeat('20300104', 'FREQ=WEEKLY;INTERVAL=2'), '1/4 1/18');
 check('skipped date', repeat('20300101', 'FREQ=DAILY;COUNT=4', 'EXDATE:20300102T090000'), '1/1 1/3 1/4');
 check('a series that began years ago', repeat('20200106', 'FREQ=WEEKLY'), '1/7 1/14 1/21 1/28');
+const spring = (start, rule) => days(read(event(`DTSTART:${start}T090000`, `RRULE:${rule}`), [2030, 0, 1], [2030, 5, 1]));
+check('monthly on a date', spring('20300115', 'FREQ=MONTHLY;COUNT=3'), '1/15 2/15 3/15');
+check('months without a 31st skipped', spring('20300131', 'FREQ=MONTHLY'), '1/31 3/31 5/31');
+check('last day of the month', spring('20300131', 'FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=4'), '1/31 2/28 3/31 4/30');
+check('second Tuesday', spring('20300108', 'FREQ=MONTHLY;BYDAY=2TU;COUNT=3'), '1/8 2/12 3/12');
+check('last Friday', spring('20300125', 'FREQ=MONTHLY;BYDAY=-1FR;COUNT=3'), '1/25 2/22 3/29');
+check('last weekday', spring('20300131', 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=3'), '1/31 2/28 3/29');
 console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);
