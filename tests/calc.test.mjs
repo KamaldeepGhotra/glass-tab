@@ -11,6 +11,8 @@ want('24*7', 168); want('100-37', 63); want('2^10', 1024); want('(1+2)*3', 9); w
 want('2026-11-29', null); want('11/29/2026', null); want('416-555-0123', null); want('(416) 555-0123', null); want('555-0123', null);
 want('1.2.3', null); want('hello', null);
 want('2+3*4', 14); want('2*(3+(4-1))', 12); want('2^3^2', 512); want('17%5', 2); want('.5*4', 2); want('5*-2', -10); want('0.1+0.2', 0.3); want('1,200*2', 2400);
+// Unfinished or impossible sums get no answer.
+want('1/0', null); want('0/0', null); want('2*(3+4', null); want('2+', null); want('2+3)', null); want('42', null); want('', null);
 // Unit conversion shows the number as typed, not rounded to three decimals.
 const convert = new Function(`${src.slice(src.indexOf('const UNITS'), src.indexOf('function copy('))}; return convert;`)();
 const says = (q, text) => { const got = convert(q)?.text; const ok = got === text; if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} convert(${JSON.stringify(q)}) = ${got}${ok ? '' : ` (wanted ${text})`}`); };
