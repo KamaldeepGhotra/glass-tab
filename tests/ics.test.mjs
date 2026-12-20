@@ -27,4 +27,11 @@ check('named zone', at('DTSTART;TZID=Asia/Tokyo:20300110T090000'), '2030-01-10T0
 check('Windows zone name', at('DTSTART;TZID=Pacific Standard Time:20300110T090000'), '2030-01-10T17:00:00.000Z');
 check('quoted zone name', at('DTSTART;TZID="India Standard Time":20300110T090000'), '2030-01-10T03:30:00.000Z');
 check('unknown zone uses this computer\'s time', at('DTSTART;TZID=Nowhere/Land:20300110T090000'), '2030-01-10T14:00:00.000Z');
+const repeat = (start, rule, ...more) => days(read(event(`DTSTART:${start}T090000`, `RRULE:${rule}`, ...more)));
+check('every other day, four times', repeat('20300101', 'FREQ=DAILY;INTERVAL=2;COUNT=4'), '1/1 1/3 1/5 1/7');
+check('daily until a date', repeat('20300128', 'FREQ=DAILY;UNTIL=20300130T235959'), '1/28 1/29 1/30');
+check('weekly on two days', repeat('20300107', 'FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4'), '1/7 1/9 1/14 1/16');
+check('every other week', repeat('20300104', 'FREQ=WEEKLY;INTERVAL=2'), '1/4 1/18');
+check('skipped date', repeat('20300101', 'FREQ=DAILY;COUNT=4', 'EXDATE:20300102T090000'), '1/1 1/3 1/4');
+check('a series that began years ago', repeat('20200106', 'FREQ=WEEKLY'), '1/7 1/14 1/21 1/28');
 console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);
