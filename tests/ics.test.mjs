@@ -41,4 +41,8 @@ check('last day of the month', spring('20300131', 'FREQ=MONTHLY;BYMONTHDAY=-1;CO
 check('second Tuesday', spring('20300108', 'FREQ=MONTHLY;BYDAY=2TU;COUNT=3'), '1/8 2/12 3/12');
 check('last Friday', spring('20300125', 'FREQ=MONTHLY;BYDAY=-1FR;COUNT=3'), '1/25 2/22 3/29');
 check('last weekday', spring('20300131', 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1;COUNT=3'), '1/31 2/28 3/29');
+const series = event('UID:a', 'SUMMARY:Standup', 'DTSTART:20300107T090000', 'RRULE:FREQ=DAILY;COUNT=3');
+check('moved meeting replaces its day', days(read(`${series}\r\n${event('UID:a', 'RECURRENCE-ID:20300108T090000', 'DTSTART:20300110T140000')}`)), '1/7 1/9 1/10');
+check('cancelled meeting dropped', days(read(`${series}\r\n${event('UID:a', 'RECURRENCE-ID:20300108T090000', 'DTSTART:20300108T090000', 'STATUS:CANCELLED')}`)), '1/7 1/9');
+check('another series left alone', days(read(`${series}\r\n${event('UID:b', 'RECURRENCE-ID:20300108T090000', 'DTSTART:20300108T090000', 'STATUS:CANCELLED')}`)), '1/7 1/8 1/9');
 console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);
