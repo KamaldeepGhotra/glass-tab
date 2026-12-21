@@ -578,6 +578,34 @@ try {
   })()`);
   check('Blur and Tint change all the glass', stuck === '', stuck);
 
+  // Clear: glass close to see-through, like Apple's Clear Liquid Glass. The Clear glass search
+  // style is clearer than Standard too. Reduce transparency still wins.
+  const clear = await evalIn(sid, `(() => {
+    const was = { ...S }, out = [];
+    const alpha = (sel) => { const c = getComputedStyle(document.querySelector(sel)); const a = [...(c.backgroundColor + c.backgroundImage).matchAll(/rgba\\([^)]*,\\s*([\\d.]+)\\)/g)].map((x) => +x[1]); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : 1; };
+    const blur = (sel) => parseFloat(getComputedStyle(document.querySelector(sel)).backdropFilter.match(/blur\\(([\\d.]+)px/)?.[1] ?? 99);
+    for (const appearance of ['dark', 'light']) for (const liquid of [true, false]) {
+      const at = appearance + (liquid ? ' liquid' : '');
+      Object.assign(S, { appearance, liquid, solidGlass: false, tiles: true, blur: 18, tint: 10, clearGlass: false, searchStyle: 'standard' }); applyLook();
+      const std = alpha('#search'), widget = alpha('#widgets .widget'), stdBlur = blur('#search');
+      S.searchStyle = 'clear'; applyLook();
+      if (!(alpha('#search') < std)) out.push(at + ' clear style ' + alpha('#search') + ' vs ' + std);
+      Object.assign(S, { searchStyle: 'standard', clearGlass: true }); applyLook();
+      if (!document.documentElement.classList.contains('clearglass')) out.push(at + ' class');
+      if (!(alpha('#search') < std / 2)) out.push(at + ' search ' + alpha('#search') + ' vs ' + std);
+      if (!(alpha('#widgets .widget') < widget / 2)) out.push(at + ' widget');
+      if (!(blur('#search') < stdBlur)) out.push(at + ' blur');
+      S.solidGlass = true; applyLook();
+      if (getComputedStyle(document.querySelector('#search')).backdropFilter !== 'none') out.push(at + ' solid wins');
+    }
+    Object.assign(S, { solidGlass: false, clearGlass: true }); drawSummaries();
+    if (!/^Clear/.test(document.querySelector('#sumGlass').textContent)) out.push('summary');
+    if (!/clear/.test(diagnostics())) out.push('diagnostics');
+    Object.assign(S, was); applyLook(); drawSummaries();
+    return out.join(', ');
+  })()`);
+  check('Clear makes glass close to see-through', clear === '', clear);
+
   // Esc closes the popover first, then editing; everything goes back into Customize.
   await key('Escape');
   const one = (await shown()) === '' && await evalIn(sid, `editing`);

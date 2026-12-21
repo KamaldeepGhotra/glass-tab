@@ -80,6 +80,16 @@ html.glass-google .gt-card {
   margin-bottom: 14px !important;
 }
 
+/* Clear setting: barely tinted glass, a brighter rim, and a shadow so text stays readable */
+/* (Not while suggestions are open, and not over cards that Widget tiles took away.) */
+html.glass-google.gt-clearglass:not(.gt-solid):not(.gt-open) .gt-box,
+html.glass-google.gt-clearglass:not(.gt-solid):not(.gt-notiles) .gt-card {
+  background: rgba(255, 255, 255, calc(var(--gt-tint) * .35)) !important;
+  backdrop-filter: blur(calc(var(--gt-blur) / 6)) saturate(180%);
+  border-color: rgba(255, 255, 255, .34) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .45);
+}
+
 /* Reduce transparency setting */
 html.glass-google.gt-solid .gt-box,
 html.glass-google.gt-solid .gt-card { background: rgba(30, 32, 44, .94) !important; backdrop-filter: none; }
@@ -95,6 +105,8 @@ html.glass-google.gt-light .gt-card {
   border-color: rgba(255, 255, 255, .8) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), 0 8px 24px rgba(40, 50, 90, .12) !important;
 }
+html.glass-google.gt-light.gt-clearglass:not(.gt-solid):not(.gt-open) .gt-box,
+html.glass-google.gt-light.gt-clearglass:not(.gt-solid):not(.gt-notiles) .gt-card { background: rgba(255, 255, 255, calc(var(--gt-tint) * .8 + .12)) !important; text-shadow: 0 1px 3px rgba(255, 255, 255, .8); }
 html.glass-google.gt-light.gt-solid .gt-box,
 html.glass-google.gt-light.gt-solid .gt-card { background: rgba(252, 252, 254, .97) !important; }
 

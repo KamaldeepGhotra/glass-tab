@@ -100,6 +100,19 @@ html { background: var(--base); }
    while the wallpaper is still, except while editing (they jiggle and move). */
 .liquid .glass.liquid,
 .liquid:not(.animated):not(.solid) body:not(.editing) .widget.glass { backdrop-filter: blur(calc(var(--blur) / 3)) var(--lq, saturate(100%)) saturate(170%); }
+/* Clear: glass you can almost see through, like Apple's Clear Liquid Glass. Barely any tint or
+   blur; a brighter rim and top highlight keep its shape, and a soft shadow keeps text readable.
+   Reduce transparency wins. */
+html.clearglass:not(.solid) { --glass: rgba(255, 255, 255, calc(var(--tint) * .35)); --edge: rgba(255, 255, 255, .34); --shine: rgba(255, 255, 255, .55); }
+html.light.clearglass:not(.solid) { --glass: rgba(255, 255, 255, calc(var(--tint) * .8 + .04)); --edge: rgba(255, 255, 255, .85); }
+.clearglass:not(.solid) .glass {
+  backdrop-filter: blur(calc(var(--blur) / 6)) saturate(180%);
+  box-shadow: inset 0 1px 0 var(--shine), inset 0 0 0 1px rgba(255, 255, 255, .08), inset 0 -1px 0 rgba(255, 255, 255, .14), 0 10px 30px var(--drop);
+}
+.clearglass.liquid:not(.solid) .glass.liquid,
+.clearglass.liquid:not(.animated):not(.solid) body:not(.editing) .widget.glass { backdrop-filter: blur(calc(var(--blur) / 8)) var(--lq, saturate(100%)) saturate(180%); }
+html.clearglass:where(:not(.solid)) .glass { text-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+html.light.clearglass:where(:not(.solid)) .glass { text-shadow: 0 1px 3px rgba(255, 255, 255, .7); }
 /* Reduce transparency: solid surfaces for readability, like the iOS setting */
 .solid .glass, .solid .glass.liquid { background: var(--solid-bg); backdrop-filter: none; }
 
@@ -170,8 +183,8 @@ main { zoom: var(--ui-scale, 1); height: 100%; display: flex; flex-direction: co
 #search[data-glass="solid"] input { color: inherit; }
 #search[data-glass="solid"] input::placeholder { color: inherit; opacity: .68; }
 html:not(.solid) #search[data-glass="clear"] {
-  background: linear-gradient(170deg, rgba(var(--search-rgb), calc(.26 + var(--tint-by))) 0%, rgba(var(--search-rgb), calc(.07 + var(--tint-by))) 45%, rgba(var(--search-rgb), calc(.03 + var(--tint-by))) 60%, rgba(var(--search-rgb), calc(.16 + var(--tint-by))) 100%);
-  border: 1.5px solid rgba(var(--search-rgb), .55);
+  background: linear-gradient(170deg, rgba(var(--search-rgb), calc(.16 + var(--tint-by))) 0%, rgba(var(--search-rgb), calc(.03 + var(--tint-by))) 45%, rgba(var(--search-rgb), calc(.01 + var(--tint-by))) 60%, rgba(var(--search-rgb), calc(.08 + var(--tint-by))) 100%);
+  border: 1.5px solid rgba(var(--search-rgb), .4);
   backdrop-filter: blur(calc(var(--blur) / 6)) saturate(170%);
 }
 html.liquid:not(.solid) #search[data-glass="clear"] { backdrop-filter: blur(calc(var(--blur) / 6)) var(--lq, saturate(100%)) saturate(170%); }

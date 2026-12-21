@@ -907,7 +907,7 @@ const DEFAULTS = {
   wallpaper: 'lights', wallpaperLight: 'silk', animated: true, fps: 60, speed: 1,
   topBar: 'chrome', // 'chrome' | 'theme' | 'match' | 'own' | 'off' (see topBarColor)
   topColor: { dark: '#282828', light: '#eef2f9' }, // the 'own' color, per mode; starts as Chrome's
-  blur: 18, tint: 10, liquid: true, solidGlass: false, tiles: true,
+  blur: 18, tint: 10, liquid: true, solidGlass: false, clearGlass: false, tiles: true,
   clockStyle: 'clear', clockFont: 'tall', clockSize: 140, clockColor: 'white', clockColorLight: 'ink', hour24: false,
   searchStyle: 'standard', // 'standard' (follows Glass) | 'match' (the clock's style and color) | 'solid' | 'clear' | 'frost'
   editButton: true, // the Edit button in the corner; pressing and holding works either way
@@ -1393,7 +1393,7 @@ function applyLook() {
   const m = mode();
   lookDay = dayNumber();
   // "animated" means the wallpaper is really moving: off with Reduce motion too, so widgets get liquid glass.
-  const base = [moving() && 'animated', S.liquid && 'liquid', S.solidGlass && 'solid', !S.tiles && 'notiles'].filter(Boolean).join(' ');
+  const base = [moving() && 'animated', S.liquid && 'liquid', S.clearGlass && 'clearglass', S.solidGlass && 'solid', !S.tiles && 'notiles'].filter(Boolean).join(' ');
   const root = document.documentElement;
   for (const [k, v] of Object.entries(varsFor(m))) root.style.setProperty(k, v);
   // The photo is large, so it's set only when it changes.
@@ -1423,7 +1423,7 @@ function applyLook() {
   const look = {
     appearance: S.appearance, dark: colors(presetFor('dark')), light: colors(presetOf('light', wallpaperKey('light'), true)),
     darkAsLight: colors(other('dark', 'light')), lightAsDark: colors(other('light', 'dark')),
-    blur: S.blur, tint: S.tint, solid: S.solidGlass, tiles: S.tiles,
+    blur: S.blur, tint: S.tint, clear: S.clearGlass, solid: S.solidGlass, tiles: S.tiles,
   };
   if (hasChrome && JSON.stringify(look) !== lastLook) { lastLook = JSON.stringify(look); chrome.storage.local.set({ look }); }
 }
@@ -3488,6 +3488,7 @@ function buildPanel() {
     update();
   }));
   bind('#liquid', 'liquid', 'checked');
+  bind('#clearGlass', 'clearGlass', 'checked');
   bind('#solid', 'solidGlass', 'checked');
   bind('#tiles', 'tiles', 'checked');
   bind('#hour24', 'hour24', 'checked');
@@ -3617,7 +3618,7 @@ function filterPanel(text) {
 // Reset to default, one Customize section at a time. Undo puts it back.
 const RESETS = {
   wallpaper: ['appearance', 'wallpaper', 'wallpaperLight', 'animated', 'fps', 'speed', 'wpColors', 'wpAuto', 'topBar', 'topColor'],
-  glass: ['blur', 'tint', 'liquid', 'solidGlass', 'tiles'],
+  glass: ['blur', 'tint', 'liquid', 'clearGlass', 'solidGlass', 'tiles'],
   clock: ['clockStyle', 'clockFont', 'clockSize', 'clockColor', 'clockColorLight', 'clockCustom', 'hour24'],
   search: ['searchStyle'],
   edit: ['editButton'],
@@ -3805,7 +3806,7 @@ function diagnostics() {
     `Glass Tab ${hasChrome ? chrome.runtime.getManifest().version : '?'} · Chrome ${chromeVersion} · ${ua?.platform || navigator.platform} · ${navigator.language}`,
     `Screen ${screen.width}×${screen.height} @${devicePixelRatio}x · window ${innerWidth}×${innerHeight}`,
     `Look: ${S.appearance} (${m}) · wallpaper ${key}${S.wpColors[wpColorKey(m, key)] ? ' (own colors)' : ''} · ${S.animated ? `${S.fps} fps ×${S.speed}` : 'still'}${reduceMotion.matches ? ' · reduce motion' : ''}${lampOn ? ` · lamp ${lampDraw ? 'GPU' : 'fallback'}` : ''}`,
-    `Glass: blur ${S.blur} · tint ${S.tint}${S.liquid ? ' · liquid' : ''}${S.solidGlass ? ' · solid' : ''}${S.tiles ? '' : ' · no tiles'} · clock ${S.clockFont}/${S.clockStyle}`,
+    `Glass: blur ${S.blur} · tint ${S.tint}${S.liquid ? ' · liquid' : ''}${S.clearGlass ? ' · clear' : ''}${S.solidGlass ? ' · solid' : ''}${S.tiles ? '' : ' · no tiles'} · clock ${S.clockFont}/${S.clockStyle}`,
     `Widgets: ${S.layout.map((w) => `${w.k} ${w.size}`).join(', ') || 'none'}`,
     `Weather: ${S.useLocation ? 'location' : S.city ? 'city' : 'not set'} · calendars ${calCount} · to-do ${todoSync ? `${todoSync.provider}${syncProblem ? ` (${syncProblem})` : ''}` : 'local'}`,
     `Glass Google ${googleOn ? 'on' : 'off'} · settings waiting to sync: ${[...unsynced].join(', ') || 'none'}`,
@@ -4034,7 +4035,7 @@ function drawSummaries() {
   const fps = S.animated ? `${S.fps} fps${S.speed !== 1 ? ` · ${S.speed}× speed` : ''}` : 'still';
   const set = (id, text) => { $(id).textContent = text; };
   set('#sumWallpaper', `${p.name}${S.wpColors[wpColorKey(m, wallpaperKey(m))] ? ' (yours)' : ''} · ${S.appearance === 'auto' ? 'auto' : S.appearance} · ${fps}`);
-  set('#sumGlass', `${S.solidGlass ? 'Less transparent' : S.liquid ? 'Liquid' : 'Frosted'}${S.tiles ? '' : ' · no widget tiles'}`);
+  set('#sumGlass', `${S.solidGlass ? 'Less transparent' : S.clearGlass ? `Clear${S.liquid ? ' · liquid' : ''}` : S.liquid ? 'Liquid' : 'Frosted'}${S.tiles ? '' : ' · no widget tiles'}`);
   set('#sumClock', `${(FONTS[S.clockFont] || FONTS.tall).name} · ${{ solid: 'solid', clear: 'clear glass', frost: 'frosted' }[S.clockStyle]}`);
   set('#sumSearch', SEARCH_STYLES[S.searchStyle]);
   set('#sumGreeting', `${S.greeting ? `"${greetingLine()}"` : 'Greeting off'} · quote ${{ off: 'off', caption: 'under clock', widget: 'widget' }[S.quote]}`);
@@ -4087,6 +4088,7 @@ function syncPanel() {
   $('#topColorLabel').textContent = set.mode === 'light' ? 'Light mode' : 'Dark mode';
   mark('#motion', (b) => Number(b.dataset.fps) === (S.animated ? S.fps : 0));
   $('#liquid').checked = S.liquid;
+  $('#clearGlass').checked = S.clearGlass;
   $('#solid').checked = S.solidGlass;
   $('#tiles').checked = S.tiles;
   $('#hour24').checked = S.hour24;

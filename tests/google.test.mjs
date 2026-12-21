@@ -49,6 +49,12 @@ try {
   await c.send('Page.bringToFront', {}, light); // Chrome holds the event back in a tab that isn't showing
   await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] }, light);
   await is('automatic, system turns light', light, 'light', 'orbit');
+
+  // Clear on the new tab makes Google's glass clear too.
+  await set({ clearGlass: true });
+  check('Clear reaches Google', await until(dark, `document.documentElement.classList.contains('gt-clearglass')`, 2000));
+  await set({ clearGlass: false });
+  check('Clear goes off on Google', await until(dark, `!document.documentElement.classList.contains('gt-clearglass')`, 2000));
 } catch (e) {
   check('run', false, e.message);
 }
