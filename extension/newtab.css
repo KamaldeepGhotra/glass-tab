@@ -186,14 +186,15 @@ main { zoom: var(--ui-scale, 1); height: 100%; display: flex; flex-direction: co
 #search[data-glass="solid"] { background: var(--search-solid); backdrop-filter: none; color: var(--search-fg); }
 #search[data-glass="solid"] input { color: inherit; }
 #search[data-glass="solid"] input::placeholder { color: inherit; opacity: .68; }
+/* Clear glass is see-through: no blur and almost no fill, just a rim and a faint sheen
+   (Liquid refraction still bends the rim). Tint adds fill. */
 html:not(.solid) #search[data-glass="clear"] {
-  background: linear-gradient(170deg, rgba(var(--search-rgb), calc(.16 + var(--tint-by))) 0%, rgba(var(--search-rgb), calc(.03 + var(--tint-by))) 45%, rgba(var(--search-rgb), calc(.01 + var(--tint-by))) 60%, rgba(var(--search-rgb), calc(.08 + var(--tint-by))) 100%);
-  border: 1.5px solid rgba(var(--search-rgb), .4);
-  backdrop-filter: blur(calc(var(--blur) / 6)) saturate(170%);
+  background: linear-gradient(170deg, rgba(var(--search-rgb), calc(.05 + var(--tint-by))) 0%, rgba(var(--search-rgb), calc(0 + var(--tint-by))) 50%, rgba(var(--search-rgb), calc(.03 + var(--tint-by))) 100%);
+  border: 1px solid rgba(var(--search-rgb), .38);
+  backdrop-filter: none;
+  text-shadow: 0 1px 3px var(--drop);
 }
-html.liquid:not(.solid) #search[data-glass="clear"] { backdrop-filter: blur(calc(var(--blur) / 6)) var(--lq, saturate(100%)) saturate(170%); }
-html.clearglass:not(.solid) #search[data-glass="clear"] { backdrop-filter: none; }
-html.clearglass.liquid:not(.solid) #search[data-glass="clear"] { backdrop-filter: var(--lq, none); }
+html.liquid:not(.solid) #search[data-glass="clear"] { backdrop-filter: var(--lq, none); }
 html:not(.solid) #search[data-glass="frost"] {
   background: linear-gradient(170deg, rgba(var(--search-rgb), calc(.34 + var(--tint-by))) 0%, rgba(var(--search-rgb), calc(.18 + var(--tint-by))) 50%, rgba(var(--search-rgb), calc(.24 + var(--tint-by))) 100%);
   border-color: rgba(var(--search-rgb), .6);

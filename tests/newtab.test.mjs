@@ -565,6 +565,7 @@ try {
     const look = (sel) => { const c = getComputedStyle(document.querySelector(sel)); return [c.backgroundColor, c.backgroundImage, c.backdropFilter, c.filter].join(); };
     const differs = (name, sel) => {
       for (const [k, lo, hi] of [['blur', 2, 30], ['tint', 4, 24]]) {
+        if (k === 'blur' && name === 'search clear') continue; // Clear glass has no blur
         Object.assign(S, { blur: 18, tint: 10, [k]: lo }); applyLook(); const a = look(sel);
         S[k] = hi; applyLook(); if (look(sel) === a) out.push(name + ' ' + k);
       }
@@ -589,7 +590,7 @@ try {
       Object.assign(S, { appearance, liquid, solidGlass: false, tiles: true, blur: 18, tint: 10, clearGlass: false, searchStyle: 'standard' }); applyLook();
       const std = alpha('#search'), widget = alpha('#widgets .widget');
       S.searchStyle = 'clear'; applyLook();
-      if (!(alpha('#search') < std)) out.push(at + ' clear style ' + alpha('#search') + ' vs ' + std);
+      if (!(alpha('#search') < std / 2) || blurs('#search')) out.push(at + ' clear style ' + alpha('#search') + ' vs ' + std);
       Object.assign(S, { searchStyle: 'standard', clearGlass: true }); applyLook();
       if (!document.documentElement.classList.contains('clearglass')) out.push(at + ' class');
       if (!(alpha('#search') < std / 2)) out.push(at + ' search ' + alpha('#search') + ' vs ' + std);

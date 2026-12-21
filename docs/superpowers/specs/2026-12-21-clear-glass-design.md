@@ -12,7 +12,7 @@ Feedback from 1.1.12 (Ideas card): "add a option for even more clear glass that 
 ## Design
 
 - **Setting:** a `clearGlass` switch, default off, in Customize > Glass under Liquid refraction, named "Clear" (the clock and search box already have a "Clear glass" style). Stored with the other glass settings and covered by the Glass group's reset.
-- **Clear glass search style:** in dark mode it was cloudier than Standard (a 26% white gradient top and a 55% border). Its gradient and border are lowered so it is clearer than Standard in both modes.
+- **Clear glass search style:** in dark mode it was cloudier than Standard (a 26% white gradient top and a 55% border). It is now see-through: no blur, almost no fill (Tint still adds some), a thin rim and a faint sheen, with Liquid refraction still bending the rim. Clearer than Standard in both modes.
 - **Look when on** (an `html.clearglass` class, beside `liquid`/`solid`):
   - Tint: the Tint slider still works but is scaled far down, so its lowest values are essentially untinted. Light mode drops its +.38 white base.
   - Blur: none. Blur is what made glass look cloudy; with Clear on, the Blur slider has no effect on glass surfaces. Liquid refraction, if on, still bends the rim (its filter shifts pixels and doesn't blur them).
