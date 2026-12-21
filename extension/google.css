@@ -80,12 +80,12 @@ html.glass-google .gt-card {
   margin-bottom: 14px !important;
 }
 
-/* Clear setting: barely tinted glass, a brighter rim, and a shadow so text stays readable */
+/* Clear setting: no blur, barely tinted glass, a brighter rim, and a shadow so text stays readable */
 /* (Not while suggestions are open, and not over cards that Widget tiles took away.) */
 html.glass-google.gt-clearglass:not(.gt-solid):not(.gt-open) .gt-box,
 html.glass-google.gt-clearglass:not(.gt-solid):not(.gt-notiles) .gt-card {
   background: rgba(255, 255, 255, calc(var(--gt-tint) * .35)) !important;
-  backdrop-filter: blur(calc(var(--gt-blur) / 6)) saturate(180%);
+  backdrop-filter: none;
   border-color: rgba(255, 255, 255, .34) !important;
   text-shadow: 0 1px 3px rgba(0, 0, 0, .45);
 }

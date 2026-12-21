@@ -583,18 +583,22 @@ try {
   const clear = await evalIn(sid, `(() => {
     const was = { ...S }, out = [];
     const alpha = (sel) => { const c = getComputedStyle(document.querySelector(sel)); const a = [...(c.backgroundColor + c.backgroundImage).matchAll(/rgba\\([^)]*,\\s*([\\d.]+)\\)/g)].map((x) => +x[1]); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : 1; };
-    const blur = (sel) => parseFloat(getComputedStyle(document.querySelector(sel)).backdropFilter.match(/blur\\(([\\d.]+)px/)?.[1] ?? 99);
+    const blurs = (sel) => /blur\\(/.test(getComputedStyle(document.querySelector(sel)).backdropFilter);
     for (const appearance of ['dark', 'light']) for (const liquid of [true, false]) {
       const at = appearance + (liquid ? ' liquid' : '');
       Object.assign(S, { appearance, liquid, solidGlass: false, tiles: true, blur: 18, tint: 10, clearGlass: false, searchStyle: 'standard' }); applyLook();
-      const std = alpha('#search'), widget = alpha('#widgets .widget'), stdBlur = blur('#search');
+      const std = alpha('#search'), widget = alpha('#widgets .widget');
       S.searchStyle = 'clear'; applyLook();
       if (!(alpha('#search') < std)) out.push(at + ' clear style ' + alpha('#search') + ' vs ' + std);
       Object.assign(S, { searchStyle: 'standard', clearGlass: true }); applyLook();
       if (!document.documentElement.classList.contains('clearglass')) out.push(at + ' class');
       if (!(alpha('#search') < std / 2)) out.push(at + ' search ' + alpha('#search') + ' vs ' + std);
       if (!(alpha('#widgets .widget') < widget / 2)) out.push(at + ' widget');
-      if (!(blur('#search') < stdBlur)) out.push(at + ' blur');
+      for (const style of ['standard', 'clear']) { S.searchStyle = style; applyLook(); if (blurs('#search')) out.push(at + ' ' + style + ' blurs'); }
+      if (blurs('#widgets .widget')) out.push(at + ' widget blurs');
+      if (!blurs('#newsTip')) out.push(at + ' pop-up cards stay frosted');
+      if (liquid && !/url\\(/.test(getComputedStyle(document.querySelector('#search')).backdropFilter)) out.push(at + ' no refraction');
+      S.searchStyle = 'standard';
       S.solidGlass = true; applyLook();
       if (getComputedStyle(document.querySelector('#search')).backdropFilter !== 'none') out.push(at + ' solid wins');
     }

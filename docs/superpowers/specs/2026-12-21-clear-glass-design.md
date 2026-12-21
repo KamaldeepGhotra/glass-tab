@@ -15,7 +15,8 @@ Feedback from 1.1.12 (Ideas card): "add a option for even more clear glass that 
 - **Clear glass search style:** in dark mode it was cloudier than Standard (a 26% white gradient top and a 55% border). Its gradient and border are lowered so it is clearer than Standard in both modes.
 - **Look when on** (an `html.clearglass` class, beside `liquid`/`solid`):
   - Tint: the Tint slider still works but is scaled far down, so its lowest values are essentially untinted. Light mode drops its +.38 white base.
-  - Blur: the Blur slider still works, scaled down to a light blur.
+  - Blur: none. Blur is what made glass look cloudy; with Clear on, the Blur slider has no effect on glass surfaces. Liquid refraction, if on, still bends the rim (its filter shifts pixels and doesn't blur them).
+  - Pop-up cards over the page (tips, toasts, dialogs, the tour) keep their frosted glass, so the page doesn't show through their text.
   - Edges: brighter `--edge` and `--shine`, so the rim and top highlight carry the shape. Liquid refraction, if on, shows strongest here.
   - Text on glass surfaces (search box, widgets, buttons) gets a soft shadow for readability over busy wallpapers.
 - **Precedence:** Reduce transparency wins over Clear glass. Clear works with or without Liquid refraction.
