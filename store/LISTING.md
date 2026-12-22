@@ -24,7 +24,13 @@ Dashboard: <https://chrome.google.com/webstore/devconsole>, then click **Glass T
 
 If the dashboard says it can't submit, click **Why can't I submit?** at the top. It lists the boxes that are empty.
 
-**Current version:** 1.1.12, zip `store/glass-tab-1.1.12.zip`.
+**Current version:** 1.1.13, zip `store/glass-tab-1.1.13.zip`.
+**New in 1.1.13:** Clear glass (Customize › Look › Glass › Clear): see-through glass with no blur, like
+Apple's Clear Liquid Glass, on the new tab and Glass Google. The search box's Clear glass style is
+see-through too. Glass Google shows the new tab's wallpaper when Google is in the other light or dark
+mode. What's new card: "New: Clear glass". The Description gains a line about Clear glass. New
+screenshot 3-customize.png (three-tab Customize, Glass open with Clear on): replace it under Store
+listing › Screenshots.
 **New in 1.1.12:** more natural snow in the Weather wallpaper. No What's new card, and the Description
 stays the same.
 **New in 1.1.11:** the Blur (was Clarity) and Tint sliders change all the glass: the clock, every search
@@ -90,6 +96,7 @@ Widgets that fit your day
 • Weather with the next 24 hours, a heads-up when rain is coming and place suggestions as you type, Calendar (Google, iCloud or Outlook), To-do, Notes, Countdowns, Focus timer with breaks, World clocks, Top sites and Recently closed tabs
 • Keep your own sites in Pinned sites, and open calendar events with a click
 • Widgets can sit on glass tiles or right on the wallpaper
+• Glass the way you like it: frosted, liquid, see-through Clear like Apple's Clear Liquid Glass, or solid
 • Pick a size for each one, then press and hold to move them around
 • Click Edit, or press and hold, then click the clock, greeting, search box or wallpaper to change it right there
 • Keep your to-do list in Glass Tab, or show your Todoist list

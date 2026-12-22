@@ -18,8 +18,8 @@ try {
   await evalIn(sid, `document.querySelector('#newsTipLook').click()`);
   await sleep(500);
   check('news button closes and is remembered', await evalIn(sid, `document.querySelector('#newsTip').hidden && localStorage.getItem('glassTabNews') === NEWS_ID`));
-  check('news button starts editing', await evalIn(sid, `editing`));
-  await evalIn(sid, `setEditing(false); 1`);
+  check('news button opens the Clear setting', await evalIn(sid, `!document.querySelector('#panel').hidden && document.querySelector('#panel .group[data-group="glass"]').open && document.activeElement.id === 'clearGlass'`));
+  await evalIn(sid, `setPanel(false); 1`);
 
   // The glass bar on the new tab.
   await evalIn(sid, `toggleGlassBar(); 1`);
