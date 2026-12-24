@@ -47,9 +47,10 @@ How sign-in works:
 2. Go to **Google Auth Platform › Branding**:
    - App name, support email and logo
    - **Privacy policy:** `https://kamaldeepghotra.github.io/glass-tab/privacy.html`
-   - **Home page:** the GitHub repo
+   - **Home page:** `https://kamaldeepghotra.github.io/glass-tab/` (`docs/index.html`). Not the GitHub repo: Google wants a page on a domain you can verify.
+   - **Authorized domain:** `kamaldeepghotra.github.io`
 3. Under **Audience**, choose **External**. While it's in *Testing*, add yourself and up to 100 testers as test users.
-4. Under **Data access**, add the scope `https://www.googleapis.com/auth/tasks`.
+4. Under **Data access**, add the scopes `https://www.googleapis.com/auth/tasks` and `https://www.googleapis.com/auth/calendar.readonly`.
 5. Under **Clients › Create client**:
    - **Type:** *Web application*
    - **Authorized redirect URIs:** `https://fhjfmkjhchflbbgklhabbgomnkadcmlp.chromiumapp.org/google` and the unpacked one
@@ -62,6 +63,24 @@ The Tasks scope is a *sensitive* scope, so going public needs Google's verificat
 - It also asks you to prove you own the privacy policy's domain. For GitHub Pages, verify `kamaldeepghotra.github.io` in Google Search Console with the HTML-file method.
 - Verification usually takes a few days to a few weeks.
 - Until it's verified, people who aren't test users see Google's "unverified app" warning.
+
+What to paste for **why each scope is needed**:
+
+```
+tasks: Glass Tab's to-do widget shows the Google Tasks list the user picks, and adds, edits, completes and deletes tasks when the user does so in the widget. A read-only scope would not allow those changes. Tasks go directly between the user's browser and Google; there is no server.
+```
+```
+calendar.readonly: Glass Tab's calendar widget shows the coming week's events from the calendars the user has ticked in Google Calendar. It needs the calendar list to know which are ticked, and the events to show them. It never changes a calendar. Events go directly between the user's browser and Google; there is no server.
+```
+
+What to show in the **video** (unlisted on YouTube, using an account with nothing private in it):
+
+1. The Glass Tab new tab page, then Customize › Widgets › To-do list.
+2. Connect Google Tasks. Show the whole consent screen, in English, with the app name and the permission it asks for, and accept.
+3. The list in the widget. Add, edit, tick and delete a task, and show each change in Google Tasks.
+4. Sign in to Google Calendar from the calendar widget's settings, again showing the whole consent screen.
+5. The coming week's events in the widget, next to the same events in Google Calendar.
+6. Disconnect both.
 
 How sign-in works:
 
@@ -99,7 +118,7 @@ The Google client ID is set: `544432589627-msj23kilqev2gkv59cjf64b6i5gqirpj.apps
 
 ## Testing
 
-`sync.mjs` (kept outside the repo) runs all three services against fake servers in a throwaway Chrome profile. It checks:
+`tests/sync.test.mjs` runs all three services against fake servers in a throwaway Chrome profile. It checks:
 
 - Sign-in: PKCE for Microsoft, scopes, quiet renewal, a closed sign-in window
 - Paging through long lists

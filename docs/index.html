@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Glass Tab</title>
+  <meta name="description" content="A liquid-glass new tab for Chrome with a clock, wallpapers and widgets.">
+  <link rel="icon" href="icon.png">
+  <style>
+    :root { --bg: #f6f7fa; --fg: #1d1d1f; --muted: #5d6270; --card: #ffffff; --line: #e3e6ee; --link: #2f5bd3; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #0d0f15; --fg: #eceef3; --muted: #9aa1b1; --card: #161a24; --line: #262b38; --link: #8fb0ff; } }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
+    main { max-width: 720px; margin: 0 auto; padding: 48px 20px 64px; }
+    h1 { font-size: 30px; margin: 0 0 4px; }
+    h2 { font-size: 19px; margin: 32px 0 8px; }
+    p, li { color: var(--fg); }
+    .muted { color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 4px 20px; margin-top: 20px; }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    th, td { text-align: left; vertical-align: top; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 600; }
+    tr:last-child td { border-bottom: 0; }
+    a { color: var(--link); }
+  </style>
+</head>
+<body>
+<main>
+  <img src="icon.png" alt="" width="72" height="72">
+  <h1>Glass Tab</h1>
+  <p class="muted">A calm, liquid-glass new tab page for Chrome</p>
+
+  <p>Glass Tab is a Chrome extension that replaces the new tab page with a clock, moving wallpapers and widgets: weather, calendar, to-do list, notes, countdowns, a focus timer, world clocks and your favorite sites. It also adds a glass search bar you can open on any website.</p>
+  <p><a href="https://chromewebstore.google.com/detail/fhjfmkjhchflbbgklhabbgomnkadcmlp">Get Glass Tab from the Chrome Web Store</a></p>
+
+  <h2>Connecting your Google account</h2>
+  <p>Signing in to Google is optional, and Glass Tab works without it. If you connect a Google service, Glass Tab uses it only for the widget you connect:</p>
+  <ul>
+    <li><b>Google Tasks</b>: shows the task list you pick in the to-do widget, and adds, edits, completes or deletes tasks when you do so there.</li>
+    <li><b>Google Calendar</b>: shows the coming week's events in the calendar widget. This is read only; Glass Tab never changes your calendar.</li>
+  </ul>
+  <p>Your data goes straight between your browser and Google. Glass Tab has no servers, no ads and no analytics.</p>
+
+  <h2>Privacy and help</h2>
+  <p><a href="https://kamaldeepghotra.github.io/glass-tab/privacy.html">Privacy Policy</a> · <a href="https://github.com/KamaldeepGhotra/glass-tab/issues">Report a problem</a> · <a href="mailto:kamghotradev+glasstab@gmail.com">kamghotradev+glasstab@gmail.com</a></p>
+</main>
+</body>
+</html>
