@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { launch, sleep } from './lib.mjs';
-const c = await launch(undefined, 9337);
+const c = await launch(undefined, 9339);
 const { check, evalIn, openTab, page, quiet } = c;
 const DAY = 864e5;
 

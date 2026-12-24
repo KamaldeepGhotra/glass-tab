@@ -2,7 +2,7 @@
 // Chrome's sign-in window, permission prompt and the services are faked in the page.
 import { launch } from './lib.mjs';
 
-const { evalIn, openTab, check, done, page, quiet } = await launch(undefined, 9337);
+const { evalIn, openTab, check, done, page, quiet } = await launch(undefined, 9338);
 const { sid } = await openTab(page, 2500);
 await evalIn(sid, `${quiet}; chrome.storage.local.clear().then(() => location.reload())`);
 await new Promise((r) => setTimeout(r, 2000));
